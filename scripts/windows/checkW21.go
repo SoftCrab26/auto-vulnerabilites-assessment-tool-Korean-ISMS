@@ -1,43 +1,44 @@
 package main
 
 type W21Input struct {
-	ServiceActive bool
-	ServiceStatus string
+	ServiceMSFTPSVC string
+	ServiceFtpsvc   string
 }
 
 func checkW21(ctx ScanContext) CheckResult {
 	const code = "W-21"
-	const description = "Active SMTP services should restrict relay and require appropriate authentication."
-	mitreAttack := MitreAttack{
-		tactic:      "Initial Access",
-		techniques:  []string{"T1190"},
-		mitigations: []string{"M1037"},
-	}
-
+	const description = "암호화되지 않는 FTP 서비스 비활성화"
 	input, errs := loadW21Input(ctx)
 	result := evalW21(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 
 func loadW21Input(ctx ScanContext) (W21Input, []string) {
-	service := ctx.Services["smtp"]
-	return W21Input{ServiceActive: service.IsActive(), ServiceStatus: formatServiceStatus(service)}, nil
+	var input W21Input
+	var errs []string
+	if ctx.ServiceErr != nil {
+		errs = append(errs, ctx.ServiceErr.Error())
+	} else if service, ok := windowsService(ctx.Services, "MSFTPSVC"); ok {
+		input.ServiceMSFTPSVC = serviceEvidence(service)
+	} else {
+		input.ServiceMSFTPSVC = "NOT_INSTALLED"
+	}
+	if ctx.ServiceErr != nil {
+		errs = append(errs, ctx.ServiceErr.Error())
+	} else if service, ok := windowsService(ctx.Services, "ftpsvc"); ok {
+		input.ServiceFtpsvc = serviceEvidence(service)
+	} else {
+		input.ServiceFtpsvc = "NOT_INSTALLED"
+	}
+	return input, errs
 }
 
 func evalW21(input W21Input) CheckResult {
-	if !input.ServiceActive {
-		return CheckResult{
-			Status:          StatusNotApplicable,
-			RawConfig:       input.ServiceStatus,
-			ProcessedConfig: buildProcessedConfig("smtp=inactive"),
-		}
+	rawConfig := buildRawConfig("service.MSFTPSVC", input.ServiceMSFTPSVC, "service.ftpsvc", input.ServiceFtpsvc)
+	if isDisabled(input.ServiceMSFTPSVC) && isDisabled(input.ServiceFtpsvc) {
+		return goodResult("평문 FTP 서비스가 중지되어 있습니다.", rawConfig)
 	}
-	return CheckResult{
-		Status:          StatusInterview,
-		RawConfig:       input.ServiceStatus,
-		ProcessedConfig: buildProcessedConfig("smtp=active", "relay_and_authentication=interview_required"),
-	}
+	return interviewResult("FTP 서비스가 구동 중입니다. Secure FTP 사용 여부를 확인해야 합니다.", rawConfig)
 }

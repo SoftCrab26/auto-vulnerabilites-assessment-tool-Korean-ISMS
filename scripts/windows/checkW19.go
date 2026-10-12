@@ -1,55 +1,36 @@
 package main
 
-import "strings"
-
 type W19Input struct {
-	ServiceActive bool
-	RawConfig     string
+	ServiceW3SVC string
 }
 
 func checkW19(ctx ScanContext) CheckResult {
 	const code = "W-19"
-	const description = "Active FTP services should apply appropriate security settings."
-	mitreAttack := MitreAttack{
-		tactic:      "Initial Access",
-		techniques:  []string{"T1133"},
-		mitigations: []string{"M1037"},
-	}
-
+	const description = "불필요한 IIS 서비스 구동 점검"
 	input, errs := loadW19Input(ctx)
 	result := evalW19(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 
 func loadW19Input(ctx ScanContext) (W19Input, []string) {
-	active := anyServiceActive(ctx.Services, "ftp")
-	if !active {
-		return W19Input{ServiceActive: false}, nil
+	var input W19Input
+	var errs []string
+	if ctx.ServiceErr != nil {
+		errs = append(errs, ctx.ServiceErr.Error())
+	} else if service, ok := windowsService(ctx.Services, "W3SVC"); ok {
+		input.ServiceW3SVC = serviceEvidence(service)
+	} else {
+		input.ServiceW3SVC = "NOT_INSTALLED"
 	}
-	commands, errs := collectCommands(`Import-Module WebAdministration -ErrorAction SilentlyContinue; if(Get-Command Get-WebConfigurationProperty -ErrorAction SilentlyContinue){$a=Get-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter 'system.ftpServer/security/authentication/anonymousAuthentication' -Name enabled -ErrorAction SilentlyContinue; "ANONYMOUS=$(if($null -eq $a){'UNKNOWN'}else{$a.Value})"}else{"ANONYMOUS=UNKNOWN"}`)
-	return W19Input{ServiceActive: true, RawConfig: firstCommandOutput(commands)}, errs
+	return input, errs
 }
 
 func evalW19(input W19Input) CheckResult {
-	if !input.ServiceActive {
-		return CheckResult{Status: StatusNotApplicable, ProcessedConfig: buildProcessedConfig("ftp=inactive")}
+	rawConfig := buildRawConfig("service.W3SVC", input.ServiceW3SVC)
+	if isDisabled(input.ServiceW3SVC) {
+		return goodResult("IIS 웹 서비스가 설치되지 않았거나 중지되어 있습니다.", rawConfig)
 	}
-
-	anonymous := strings.ToLower(findConfigValue(input.RawConfig, "ANONYMOUS"))
-	status := StatusInterview
-	vulnerable := ""
-	if anonymous == "true" {
-		status = StatusVulnerable
-		vulnerable = buildVulnerableConfig("anonymous_authentication=true", "Active FTP permits anonymous authentication.")
-	}
-
-	return CheckResult{
-		Status:           status,
-		RawConfig:        input.RawConfig,
-		ProcessedConfig:  buildProcessedConfig("ftp=active", "anonymous="+anonymous, "security_settings=interview_required"),
-		VulnerableConfig: vulnerable,
-	}
+	return interviewResult("IIS 서비스가 구동 중입니다. 업무상 필요성을 확인해야 합니다.", rawConfig)
 }

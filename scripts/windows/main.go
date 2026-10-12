@@ -1,237 +1,72 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
+	"flag"
 	"fmt"
-	"io"
-	"net"
 	"os"
-	"strconv"
+	"path/filepath"
 	"strings"
 )
 
-type JSONCheckResult struct {
-	OS               string
-	Item             int
-	Description      string
-	Status           Status
-	RawConfig        string
-	VulnerableConfig string
-	ProcessedConfig  string
-	ErrMsg           string
-	MitreAttack      MitreAttack
-}
-
-func getLocalIP() string {
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		return "unknown"
-	}
-
-	for _, addr := range addrs {
-		if ipnet, ok := addr.(*net.IPNet); ok && !ipnet.IP.IsLoopback() {
-			if ipnet.IP.To4() != nil {
-				return ipnet.IP.String()
-			}
-		}
-	}
-	return "unknown"
-}
-
-func sanitize(s string) string {
-	s = strings.ReplaceAll(s, " ", "_")
-	s = strings.ReplaceAll(s, ":", "_")
-	return s
-}
-
 func main() {
-	hostname, err := os.Hostname()
+	pause := flag.Bool("pause", false, "완료 후 Enter를 누를 때까지 콘솔을 유지합니다.")
+	flag.Parse()
+
+	outputDir := executableDirectory()
+	logPath := filepath.Join(outputDir, "stdout.log")
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
 	if err != nil {
-		hostname = "unknown_host"
+		fmt.Fprintf(os.Stderr, "[WARN] 로그 파일을 열 수 없습니다: %v\n", err)
+	}
+	if logFile != nil {
+		defer logFile.Close()
+	}
+	logger := scanLogger{file: logFile}
+	logger.Printf("START: Windows assessment W-01 ~ W-64")
+	logger.Printf("LOG: %s", logPath)
+
+	ctx := ScanContext{}
+	ctx.Services, ctx.ServiceErr = collectWindowsServices()
+	if ctx.ServiceErr != nil {
+		logger.Printf("서비스 수집 실패: %v", ctx.ServiceErr)
+	} else {
+		logger.Printf("서비스 수집 완료: %d개", len(ctx.Services))
+	}
+	results := allChecks(ctx)
+	data, err := json.MarshalIndent(results, "", "  ")
+	if err != nil {
+		panic(err)
+	}
+	resultPath := filepath.Join(outputDir, "windows-assessment.json")
+	if err := os.WriteFile(resultPath, data, 0644); err != nil {
+		panic(err)
 	}
 
-	ip := getLocalIP()
-	baseName := fmt.Sprintf("%s_%s", sanitize(hostname), sanitize(ip))
-
-	cleanupStdout := setupStdoutLogging(baseName + ".stdout.log")
-	defer cleanupStdout()
-
-	runtime := collectRuntimeData()
-	services := detectServices(runtime)
-	ctx := ScanContext{
-		Services: services,
-		Runtime:  runtime,
-	}
-
-	fmt.Println()
-	fmt.Println("================================")
-	fmt.Println("[FINAL RESULT]")
-	fmt.Println("================================")
-
-	for key, service := range services {
-		fmt.Println("--------------------------------")
-		fmt.Println("KEY:", key)
-		fmt.Println("NAME:", service.Name)
-		fmt.Println("RUNNING:", service.Running)
-		fmt.Println("LISTENING:", service.Listening)
-		fmt.Println("VERSION:", service.Version)
-		fmt.Println("PROCESS MATCHES:")
-		for _, p := range service.ProcessMatches {
-			fmt.Println("-", p)
-		}
-		fmt.Println("SERVICE MATCHES:")
-		for _, s := range service.ServiceMatches {
-			fmt.Println("-", s)
-		}
-		fmt.Println("LISTENING PORTS:")
-		for _, port := range service.ListeningPorts {
-			fmt.Println("-", port)
-		}
-		fmt.Println()
-	}
-
-	results := []CheckResult{
-		checkW01(ctx),
-		checkW02(ctx),
-		checkW03(ctx),
-		checkW04(ctx),
-		checkW05(ctx),
-		checkW06(ctx),
-		checkW07(ctx),
-		checkW08(ctx),
-		checkW09(ctx),
-		checkW10(ctx),
-		checkW11(ctx),
-		checkW12(ctx),
-		checkW13(ctx),
-		checkW14(ctx),
-		checkW15(ctx),
-		checkW16(ctx),
-		checkW17(ctx),
-		checkW18(ctx),
-		checkW19(ctx),
-		checkW20(ctx),
-		checkW21(ctx),
-		checkW22(ctx),
-		checkW23(ctx),
-		checkW24(ctx),
-		checkW25(ctx),
-		checkW26(ctx),
-		checkW27(ctx),
-		checkW28(ctx),
-		checkW29(ctx),
-		checkW30(ctx),
-		checkW31(ctx),
-		checkW32(ctx),
-		checkW33(ctx),
-		checkW34(ctx),
-		checkW35(ctx),
-		checkW36(ctx),
-		checkW37(ctx),
-		checkW38(ctx),
-		checkW39(ctx),
-		checkW40(ctx),
-		checkW41(ctx),
-		checkW42(ctx),
-		checkW43(ctx),
-	}
-
+	counts := make(map[Status]int)
+	uniqueErrors := make(map[string]bool)
 	for _, result := range results {
-		fmt.Println("--------------------------------")
-		fmt.Println("CODE:", result.Code)
-		fmt.Println("STATUS:", result.Status.toString())
-		fmt.Println("DESCRIPTION:", result.Description)
-		fmt.Println("PROCESSED:", result.ProcessedConfig)
-
-		if result.VulnerableConfig != "" {
-			fmt.Println("VULNERABLE CONFIG:")
-			fmt.Println(result.VulnerableConfig)
-		}
-		if result.RawConfig != "" {
-			fmt.Println("RAW CONFIG:")
-			fmt.Println(result.RawConfig)
-		}
+		counts[result.Status]++
 		if result.ErrMsg != "" {
-			fmt.Println("ERROR:", result.ErrMsg)
+			uniqueErrors[result.ErrMsg] = true
 		}
 	}
-
-	fileName := baseName + ".json"
-
-	jsonData, err := json.MarshalIndent(toJSONCheckResults(results), "", "  ")
-	if err != nil {
-		fmt.Println("JSON marshal error:", err)
-		return
+	logger.Printf("점검 완료: 양호 %d, 취약 %d, 확인 필요 %d, 비적용 %d, 오류 %d", counts[StatusGood], counts[StatusVulnerable], counts[StatusInterview], counts[StatusNotApplicable], counts[StatusError])
+	logger.Printf("결과 파일: %s", resultPath)
+	for message := range uniqueErrors {
+		logger.Printf("오류 상세: %s", strings.ReplaceAll(message, "\n", " | "))
 	}
-
-	err = os.WriteFile(fileName, jsonData, 0644)
-	if err != nil {
-		fmt.Println("file write error:", err)
-		return
+	if *pause {
+		fmt.Print("Enter를 누르면 종료합니다... ")
+		_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 	}
-
-	fmt.Println("JSON saved to:", fileName)
-	fmt.Println("STDOUT saved to:", baseName+".stdout.log")
 }
 
-func toJSONCheckResults(results []CheckResult) []JSONCheckResult {
-	jsonResults := make([]JSONCheckResult, 0, len(results))
-	for _, result := range results {
-		jsonResults = append(jsonResults, JSONCheckResult{
-			OS:               "WINDOWS",
-			Item:             parseCheckItem(result.Code),
-			Description:      result.Description,
-			Status:           result.Status,
-			RawConfig:        result.RawConfig,
-			VulnerableConfig: result.VulnerableConfig,
-			ProcessedConfig:  result.ProcessedConfig,
-			ErrMsg:           result.ErrMsg,
-			MitreAttack:      result.MitreAttack,
-		})
-	}
-	return jsonResults
-}
-
-func parseCheckItem(code string) int {
-	parts := strings.Split(code, "-")
-	if len(parts) != 2 {
-		return 0
-	}
-	item, err := strconv.Atoi(parts[1])
+func executableDirectory() string {
+	executable, err := os.Executable()
 	if err != nil {
-		return 0
+		return "."
 	}
-	return item
-}
-
-func setupStdoutLogging(path string) func() {
-	stdout := os.Stdout
-	file, err := os.Create(path)
-	if err != nil {
-		fmt.Println("stdout log create error:", err)
-		return func() {}
-	}
-
-	reader, writer, err := os.Pipe()
-	if err != nil {
-		fmt.Println("stdout pipe create error:", err)
-		_ = file.Close()
-		return func() {}
-	}
-
-	done := make(chan struct{})
-	go func() {
-		_, _ = io.Copy(io.MultiWriter(stdout, file), reader)
-		_ = reader.Close()
-		_ = file.Close()
-		close(done)
-	}()
-
-	os.Stdout = writer
-
-	return func() {
-		_ = writer.Close()
-		<-done
-		os.Stdout = stdout
-	}
+	return filepath.Dir(executable)
 }

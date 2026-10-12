@@ -3,42 +3,58 @@ package main
 import "strings"
 
 type W31Input struct {
-	Bindings string
+	ServiceSNMP  string
+	SnmpManagers string
 }
 
 func checkW31(ctx ScanContext) CheckResult {
 	const code = "W-31"
-	const description = "Unnecessary legacy protocols such as IPX and NetBEUI should be disabled."
-	mitreAttack := MitreAttack{tactic: "Lateral Movement", techniques: []string{"T1021"}, mitigations: []string{"M1042"}}
-
-	input, errs := loadW31Input()
+	const description = "SNMP Access control 설정"
+	input, errs := loadW31Input(ctx)
 	result := evalW31(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitreAttack
+	result.Code = code
+	result.Description = description
 	return resultWithErrors(result, errs)
 }
 
-func loadW31Input() (W31Input, []string) {
-	command := `Get-NetAdapterBinding -AllBindings | Sort-Object Name,ComponentID | ForEach-Object { Write-Output ($_.Name + '|' + $_.ComponentID + '|' + $_.DisplayName + '|' + [string]$_.Enabled) }`
-	results, errs := collectCommands(command)
-	return W31Input{Bindings: firstCommandOutput(results)}, errs
+func loadW31Input(ctx ScanContext) (W31Input, []string) {
+	var input W31Input
+	var errs []string
+	if ctx.ServiceErr != nil {
+		errs = append(errs, ctx.ServiceErr.Error())
+	} else if service, ok := windowsService(ctx.Services, "SNMP"); ok {
+		input.ServiceSNMP = serviceEvidence(service)
+	} else {
+		input.ServiceSNMP = "NOT_INSTALLED"
+	}
+	if output, err := runPowerShell(`
+$ErrorActionPreference='Stop'
+if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\SNMP\Parameters\PermittedManagers') { (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\SNMP\Parameters\PermittedManagers').PSObject.Properties | Where-Object { $_.Name -match '^\d+$' } | ForEach-Object { [string]$_.Value } }
+`); err != nil {
+		errs = append(errs, err.Error())
+	} else {
+		input.SnmpManagers = output
+	}
+	return input, errs
 }
 
 func evalW31(input W31Input) CheckResult {
-	var enabledLegacy []string
-	for _, line := range strings.Split(input.Bindings, "\n") {
-		lower := strings.ToLower(strings.TrimSpace(line))
-		if (strings.Contains(lower, "ipx") || strings.Contains(lower, "netbeui")) && strings.HasSuffix(lower, "|true") {
-			enabledLegacy = append(enabledLegacy, strings.TrimSpace(line))
+	rawConfig := buildRawConfig("service.SNMP", input.ServiceSNMP, "snmpManagers", input.SnmpManagers)
+	if isDisabled(input.ServiceSNMP) {
+		return goodResult("SNMP 서비스를 사용하지 않습니다.", rawConfig)
+	}
+	managers := input.SnmpManagers
+	if hasLineEqual(managers, "0.0.0.0") || hasLineEqual(managers, "*") {
+		var vulnerableLines []string
+		for _, line := range nonEmptyLines(managers) {
+			if strings.TrimSpace(line) == "0.0.0.0" || strings.TrimSpace(line) == "*" {
+				vulnerableLines = append(vulnerableLines, line)
+			}
 		}
+		return vulnerableResult("SNMP 패킷 허용 호스트가 전체 호스트로 설정되어 있습니다.", "snmpManagers="+strings.Join(vulnerableLines, "\n"), rawConfig)
 	}
-
-	status := StatusManual
-	vulnerable := ""
-	processed := "legacy_protocol_review=manual"
-	if len(enabledLegacy) > 0 {
-		status = StatusVulnerable
-		vulnerable = buildVulnerableConfig(strings.Join(enabledLegacy, "\n"), "Enabled IPX or NetBEUI binding was found.")
-		processed = "enabled_known_legacy_protocol=true"
+	if len(nonEmptyLines(managers)) > 0 {
+		return goodResult("SNMP 패킷 허용 관리 호스트가 지정되어 있습니다.", rawConfig)
 	}
-	return CheckResult{Status: status, RawConfig: input.Bindings, ProcessedConfig: processed, VulnerableConfig: vulnerable}
+	return vulnerableResult("SNMP 허용 호스트가 지정되어 있지 않습니다.", "snmpManagers=<empty>", rawConfig)
 }

@@ -1,35 +1,52 @@
 package main
 
+import "strings"
+
 type W02Input struct {
-	AccountEvidence string
+	Accounts string
 }
 
 func checkW02(ctx ScanContext) CheckResult {
 	const code = "W-02"
-	const description = "Unnecessary local accounts should be removed."
-	mitreAttack := MitreAttack{
-		tactic:      "Persistence",
-		techniques:  []string{"T1078.003", "T1136.001"},
-		mitigations: []string{"M1042"},
-	}
-	input, errs := loadW02Input(ctx)
+	const description = "Guest 계정 비활성화"
+	input, errs := loadW02Input()
 	result := evalW02(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 
-func loadW02Input(ctx ScanContext) (W02Input, []string) {
-	results, errs := collectCommands(`Get-LocalUser | Sort-Object Name | ForEach-Object {"Name=$($_.Name)|Enabled=$($_.Enabled)|LastLogon=$($_.LastLogon)|Description=$($_.Description)"}`)
-	return W02Input{AccountEvidence: firstCommandOutput(results)}, errs
+func loadW02Input() (W02Input, []string) {
+	const script = `
+$ErrorActionPreference = 'Stop'
+if (Get-Command Get-LocalUser -ErrorAction SilentlyContinue) {
+  Get-LocalUser | ForEach-Object { $_.Name + '|' + $_.Enabled + '|' + $_.SID.Value }
+} else {
+  Get-CimInstance Win32_UserAccount -Filter "LocalAccount=True" |
+    ForEach-Object { $_.Name + '|' + (-not $_.Disabled) + '|' + $_.SID }
+}
+`
+
+	accounts, err := runPowerShell(script)
+	if err != nil {
+		return W02Input{}, []string{err.Error()}
+	}
+	return W02Input{Accounts: accounts}, nil
 }
 
 func evalW02(input W02Input) CheckResult {
-	return CheckResult{
-		Status:           StatusManual,
-		RawConfig:        input.AccountEvidence,
-		ProcessedConfig:  "manual_review=required reason=no_unnecessary_account_list_defined",
-		VulnerableConfig: "Review each local account against the organization's approved account inventory.",
+	accounts := strings.TrimSpace(input.Accounts)
+	if accounts == "" || strings.HasPrefix(accounts, "ERROR:") {
+		return interviewResult("로컬 계정 목록을 수집할 수 없습니다. 수집 권한과 실행 환경을 확인해야 합니다.", input.Accounts)
 	}
+	for _, line := range nonEmptyLines(input.Accounts) {
+		parts := strings.Split(line, "|")
+		if len(parts) >= 3 && strings.HasSuffix(parts[2], "-501") {
+			if strings.EqualFold(parts[1], "false") {
+				return goodResult("기본 Guest 계정이 비활성화되어 있습니다.", input.Accounts)
+			}
+			return vulnerableResult("기본 Guest 계정이 활성화되어 있습니다.", line, input.Accounts)
+		}
+	}
+	return goodResult("기본 Guest 계정이 존재하지 않거나 비활성화 상태입니다.", input.Accounts)
 }

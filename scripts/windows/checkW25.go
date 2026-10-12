@@ -1,48 +1,45 @@
 package main
 
-import "strings"
-
 type W25Input struct {
-	RawConfig string
+	ServiceDNS string
+	DnsZones   string
 }
 
 func checkW25(ctx ScanContext) CheckResult {
 	const code = "W-25"
-	const description = "The effective PowerShell execution policy should be restricted."
-	mitreAttack := MitreAttack{
-		tactic:      "Execution",
-		techniques:  []string{"T1059.001"},
-		mitigations: []string{"M1042"},
-	}
-
+	const description = "DNS Zone Transfer 설정"
 	input, errs := loadW25Input(ctx)
 	result := evalW25(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 
 func loadW25Input(ctx ScanContext) (W25Input, []string) {
-	commands, errs := collectCommands(`$p=Get-ExecutionPolicy -ErrorAction SilentlyContinue; "EXECUTION_POLICY=$(if([string]::IsNullOrWhiteSpace([string]$p)){'Undefined'}else{$p})"`)
-	return W25Input{RawConfig: firstCommandOutput(commands)}, errs
+	var input W25Input
+	var errs []string
+	if ctx.ServiceErr != nil {
+		errs = append(errs, ctx.ServiceErr.Error())
+	} else if service, ok := windowsService(ctx.Services, "DNS"); ok {
+		input.ServiceDNS = serviceEvidence(service)
+	} else {
+		input.ServiceDNS = "NOT_INSTALLED"
+	}
+	if output, err := runPowerShell(`
+$ErrorActionPreference='Stop'
+if (Get-Command Get-DnsServerZone -ErrorAction SilentlyContinue) { Get-DnsServerZone | ForEach-Object { $_.ZoneName + '|' + $_.DynamicUpdate + '|' + $_.SecureSecondaries } }
+`); err != nil {
+		errs = append(errs, err.Error())
+	} else {
+		input.DnsZones = output
+	}
+	return input, errs
 }
 
 func evalW25(input W25Input) CheckResult {
-	policy := strings.ToLower(findConfigValue(input.RawConfig, "EXECUTION_POLICY"))
-	status := StatusManual
-	vulnerable := ""
-	switch policy {
-	case "restricted", "allsigned", "remotesigned":
-		status = StatusGood
-	case "unrestricted", "bypass", "undefined":
-		status = StatusVulnerable
-		vulnerable = buildVulnerableConfig("execution_policy="+policy, "The effective PowerShell execution policy is not restricted.")
+	rawConfig := buildRawConfig("service.DNS", input.ServiceDNS, "dnsZones", input.DnsZones)
+	if isDisabled(input.ServiceDNS) {
+		return goodResult("DNS 서비스를 사용하지 않습니다.", rawConfig)
 	}
-	return CheckResult{
-		Status:           status,
-		RawConfig:        input.RawConfig,
-		ProcessedConfig:  buildProcessedConfig("execution_policy=" + policy),
-		VulnerableConfig: vulnerable,
-	}
+	return interviewResult("DNS 서비스를 사용 중입니다. 영역 전송을 금지하거나 지정 보조 서버로만 제한했는지 확인해야 합니다.", rawConfig)
 }

@@ -1,54 +1,68 @@
 package main
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 type W09Input struct {
-	ShareACLEvidence string
+	SecurityPolicy string
 }
 
 func checkW09(ctx ScanContext) CheckResult {
 	const code = "W-09"
-	const description = "The Everyone principal should not be granted access to shared folders."
-	mitreAttack := MitreAttack{
-		tactic:      "Lateral Movement",
-		techniques:  []string{"T1021.002"},
-		mitigations: []string{"M1018", "M1022"},
-	}
-	input, errs := loadW09Input(ctx)
+	const description = "비밀번호 관리정책 설정"
+	input, errs := loadW09Input()
 	result := evalW09(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 
-func loadW09Input(ctx ScanContext) (W09Input, []string) {
-	results, errs := collectCommands(`$all=Get-SmbShare | ForEach-Object {Get-SmbShareAccess -Name $_.Name -ErrorAction SilentlyContinue}; "AccessEntryCount=$(@($all).Count)"; $all | ForEach-Object {"Share=$($_.Name)|Account=$($_.AccountName)|Type=$($_.AccessControlType)|Right=$($_.AccessRight)"}`)
-	return W09Input{ShareACLEvidence: firstCommandOutput(results)}, errs
+func loadW09Input() (W09Input, []string) {
+	const script = `
+$ErrorActionPreference = 'Stop'
+$path = Join-Path $env:TEMP ('secuwow-w09-' + [guid]::NewGuid().ToString() + '.inf')
+try {
+  secedit.exe /export /cfg $path /areas SECURITYPOLICY /quiet | Out-Null
+  Get-Content -LiteralPath $path -Raw -ErrorAction Stop
+} finally {
+  if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
+}
+`
+	policy, err := runPowerShell(script)
+	if err != nil {
+		return W09Input{}, []string{err.Error()}
+	}
+	return W09Input{SecurityPolicy: policy}, nil
 }
 
 func evalW09(input W09Input) CheckResult {
-	count := findConfigValue(input.ShareACLEvidence, "AccessEntryCount")
-	var everyoneEntries []string
-	for _, line := range strings.Split(input.ShareACLEvidence, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "Share=") && containsAnyFold(trimmed, "|Account=Everyone|", "|Account=S-1-1-0|") {
-			everyoneEntries = append(everyoneEntries, trimmed)
-		}
+	policy := input.SecurityPolicy
+	if policyUnavailable(policy) || policyValue(policy, "MinimumPasswordLength") == "" || policyValue(policy, "MinimumPasswordAge") == "" || policyValue(policy, "MaximumPasswordAge") == "" || policyValue(policy, "PasswordHistorySize") == "" || policyValue(policy, "PasswordComplexity") == "" {
+		return interviewResult("비밀번호 관리 정책의 전체 값을 수집할 수 없습니다.", policy)
 	}
-	status := StatusGood
-	vulnerable := ""
-	if count == "NOT_FOUND" {
-		status = StatusManual
-		vulnerable = "Share ACL evidence could not be evaluated."
-	} else if len(everyoneEntries) > 0 {
-		status = StatusVulnerable
-		vulnerable = buildVulnerableConfig(strings.Join(everyoneEntries, "\n"), "Everyone has access to one or more shares.")
+	minLength, minAge, maxAge := intValue(policyValue(policy, "MinimumPasswordLength"), -1), intValue(policyValue(policy, "MinimumPasswordAge"), -1), intValue(policyValue(policy, "MaximumPasswordAge"), -1)
+	history, complexity := intValue(policyValue(policy, "PasswordHistorySize"), -1), policyValue(policy, "PasswordComplexity")
+	if minLength >= 8 && minAge >= 1 && maxAge > 0 && maxAge <= 90 && history >= 4 && complexity == "1" {
+		return goodResult("최소길이="+strconv.Itoa(minLength)+", 최소기간="+strconv.Itoa(minAge)+", 최대기간="+strconv.Itoa(maxAge)+", 기억="+strconv.Itoa(history)+", 복잡성="+complexity, policy)
 	}
-	return CheckResult{
-		Status:           status,
-		RawConfig:        input.ShareACLEvidence,
-		ProcessedConfig:  buildProcessedConfig("AccessEntryCount="+count, "EveryoneEntryCount="+string(rune(len(everyoneEntries)+'0'))),
-		VulnerableConfig: vulnerable,
+	var vulnerableLines []string
+	if minLength < 8 {
+		vulnerableLines = append(vulnerableLines, configLine(policy, "MinimumPasswordLength"))
 	}
+	if minAge < 1 {
+		vulnerableLines = append(vulnerableLines, configLine(policy, "MinimumPasswordAge"))
+	}
+	if maxAge <= 0 || maxAge > 90 {
+		vulnerableLines = append(vulnerableLines, configLine(policy, "MaximumPasswordAge"))
+	}
+	if history < 4 {
+		vulnerableLines = append(vulnerableLines, configLine(policy, "PasswordHistorySize"))
+	}
+	if complexity != "1" {
+		vulnerableLines = append(vulnerableLines, configLine(policy, "PasswordComplexity"))
+	}
+	processed := "최소길이=" + strconv.Itoa(minLength) + ", 최소기간=" + strconv.Itoa(minAge) + ", 최대기간=" + strconv.Itoa(maxAge) + ", 기억=" + strconv.Itoa(history) + ", 복잡성=" + complexity
+	return vulnerableResult(processed, strings.Join(vulnerableLines, "\n"), policy)
 }

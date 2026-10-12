@@ -1,30 +1,51 @@
 package main
 
+import "strconv"
+
 type W36Input struct {
-	ShareAccess string
+	ServiceTermService string
+	RegMaxIdleTime     string
 }
 
 func checkW36(ctx ScanContext) CheckResult {
 	const code = "W-36"
-	const description = "Access controls on shared resources should be appropriately configured."
-	mitreAttack := MitreAttack{tactic: "Lateral Movement", techniques: []string{"T1021.002"}, mitigations: []string{"M1035"}}
-
-	input, errs := loadW36Input()
+	const description = "원격터미널 접속 타임아웃 설정"
+	input, errs := loadW36Input(ctx)
 	result := evalW36(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitreAttack
+	result.Code = code
+	result.Description = description
 	return resultWithErrors(result, errs)
 }
 
-func loadW36Input() (W36Input, []string) {
-	command := `Get-SmbShare | Sort-Object Name | ForEach-Object { $share=$_; Get-SmbShareAccess -Name $share.Name | ForEach-Object { Write-Output ($share.Name + '|' + $_.AccountName + '|' + [string]$_.AccessControlType + '|' + [string]$_.AccessRight) } }`
-	results, errs := collectCommands(command)
-	return W36Input{ShareAccess: firstCommandOutput(results)}, errs
+func loadW36Input(ctx ScanContext) (W36Input, []string) {
+	var input W36Input
+	var errs []string
+	if ctx.ServiceErr != nil {
+		errs = append(errs, ctx.ServiceErr.Error())
+	} else if service, ok := windowsService(ctx.Services, "TermService"); ok {
+		input.ServiceTermService = serviceEvidence(service)
+	} else {
+		input.ServiceTermService = "NOT_INSTALLED"
+	}
+	if output, err := runPowerShell(`
+$ErrorActionPreference='Stop'; $path='HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'; $name='MaxIdleTime'
+if(-not(Test-Path -LiteralPath $path -ErrorAction Stop)){'__MISSING__'}else{$item=Get-ItemProperty -LiteralPath $path -ErrorAction Stop;$p=$item.PSObject.Properties[$name];if($null -eq $p){'__MISSING__'}elseif($null -eq $p.Value){'__EMPTY__'}else{[string]$p.Value}}
+`); err != nil {
+		errs = append(errs, err.Error())
+	} else {
+		input.RegMaxIdleTime = output
+	}
+	return input, errs
 }
 
 func evalW36(input W36Input) CheckResult {
-	return CheckResult{
-		Status:          StatusManual,
-		RawConfig:       input.ShareAccess,
-		ProcessedConfig: "shared_resource_access_control=manual_review_required",
+	rawConfig := buildRawConfig("service.TermService", input.ServiceTermService, "reg.maxIdleTime", input.RegMaxIdleTime)
+	if isDisabled(input.ServiceTermService) {
+		return goodResult("원격 데스크톱 서비스를 사용하지 않습니다.", rawConfig)
 	}
+	value := intValue(input.RegMaxIdleTime, -1)
+	if value > 0 && value <= 1800000 {
+		return goodResult("원격터미널 유휴 세션 제한="+strconv.Itoa(value)+"ms", rawConfig)
+	}
+	return vulnerableResult("MaxIdleTime="+input.RegMaxIdleTime, "MaxIdleTime="+input.RegMaxIdleTime, rawConfig)
 }

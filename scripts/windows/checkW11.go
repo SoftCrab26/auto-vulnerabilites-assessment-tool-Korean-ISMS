@@ -1,49 +1,36 @@
 package main
 
-type W11Input struct {
-	IIS       Service
-	RawConfig string
-}
+type W11Input struct{ SecurityPolicy string }
 
 func checkW11(ctx ScanContext) CheckResult {
 	const code = "W-11"
-	const description = "IIS should run only when required and use least-privilege security settings."
-	mitreAttack := MitreAttack{
-		tactic:      "Privilege Escalation",
-		techniques:  []string{"T1068"},
-		mitigations: []string{"M1026"},
-	}
-
-	input, errs := loadW11Input(ctx)
+	const description = "로컬 로그온 허용"
+	input, errs := loadW11Input()
 	result := evalW11(input)
-	result.Code = code
-	result.Description = description
-	result.MitreAttack = mitreAttack
+	result.Code, result.Description = code, description
 	return resultWithErrors(result, errs)
 }
 
-func loadW11Input(ctx ScanContext) (W11Input, []string) {
-	iis := ctx.Services["iis"]
-	if !iis.IsActive() {
-		return W11Input{IIS: iis}, nil
+func loadW11Input() (W11Input, []string) {
+	const script = `
+$ErrorActionPreference='Stop'; $path=Join-Path $env:TEMP ('secuwow-w11-'+[guid]::NewGuid().ToString()+'.inf')
+try { secedit.exe /export /cfg $path /areas USER_RIGHTS /quiet | Out-Null; Get-Content -LiteralPath $path -Raw -ErrorAction Stop }
+finally { if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue} }
+`
+	output, err := runPowerShell(script)
+	if err != nil {
+		return W11Input{}, []string{err.Error()}
 	}
-	commands, errs := collectCommands(
-		`Import-Module WebAdministration -ErrorAction Stop; Get-ChildItem IIS:\AppPools | ForEach-Object { "POOL=$($_.Name);IDENTITY=$($_.processModel.identityType);USER=$($_.processModel.userName)" }`,
-		`Import-Module WebAdministration -ErrorAction Stop; Get-WebConfigurationProperty -Filter /system.webServer/security/authentication/* -Name enabled -PSPath IIS:\ | ForEach-Object { $_ | Out-String }`,
-	)
-	return W11Input{IIS: iis, RawConfig: commandOutput(commands, 0) + "\n" + commandOutput(commands, 1)}, errs
+	return W11Input{SecurityPolicy: output}, nil
 }
 
 func evalW11(input W11Input) CheckResult {
-	if !input.IIS.IsActive() {
-		return CheckResult{
-			Status:          StatusNotApplicable,
-			ProcessedConfig: buildProcessedConfig("iis=inactive"),
-		}
+	policy := input.SecurityPolicy
+	if policyUnavailable(policy) || policyValue(policy, "SeInteractiveLogonRight") == "" {
+		return interviewResult("로컬 로그온 허용 정책을 수집할 수 없습니다.", policy)
 	}
-	return CheckResult{
-		Status:          StatusInterview,
-		RawConfig:       input.RawConfig,
-		ProcessedConfig: buildProcessedConfig("iis="+formatServiceStatus(input.IIS), "least_privilege=review_required"),
+	if onlyAllowedSIDs(policySIDs(policy, "SeInteractiveLogonRight"), "S-1-5-32-544", "S-1-5-17") {
+		return goodResult("로컬 로그온 허용 대상이 Administrators/IUSR로 제한됩니다.", policy)
 	}
+	return vulnerableResult("SeInteractiveLogonRight="+policyValue(policy, "SeInteractiveLogonRight"), configLine(policy, "SeInteractiveLogonRight"), policy)
 }

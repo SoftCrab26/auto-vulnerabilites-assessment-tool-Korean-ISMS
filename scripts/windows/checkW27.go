@@ -1,49 +1,43 @@
 package main
 
 type W27Input struct {
-	RawConfig string
+	Os       string
+	Hotfixes string
 }
 
 func checkW27(ctx ScanContext) CheckResult {
 	const code = "W-27"
-	const description = "User Account Control should be enabled with an appropriate administrator prompt level."
-	mitreAttack := MitreAttack{
-		tactic:      "Privilege Escalation",
-		techniques:  []string{"T1548.002"},
-		mitigations: []string{"M1052"},
-	}
-
+	const description = "최신 Windows OS Build 버전 적용"
 	input, errs := loadW27Input(ctx)
 	result := evalW27(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 
 func loadW27Input(ctx ScanContext) (W27Input, []string) {
-	commands, errs := collectCommands(`$p=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue; "ENABLE_LUA=$(if($null -eq $p.EnableLUA){'NOT_FOUND'}else{$p.EnableLUA})"; "CONSENT_PROMPT_ADMIN=$(if($null -eq $p.ConsentPromptBehaviorAdmin){'NOT_FOUND'}else{$p.ConsentPromptBehaviorAdmin})"; "PROMPT_SECURE_DESKTOP=$(if($null -eq $p.PromptOnSecureDesktop){'NOT_FOUND'}else{$p.PromptOnSecureDesktop})"`)
-	return W27Input{RawConfig: firstCommandOutput(commands)}, errs
+	var input W27Input
+	var errs []string
+	if output, err := runPowerShell(`
+$ErrorActionPreference='Stop'
+Get-CimInstance Win32_OperatingSystem | ForEach-Object { $_.Caption + '|' + $_.Version + '|' + $_.BuildNumber }
+`); err != nil {
+		errs = append(errs, err.Error())
+	} else {
+		input.Os = output
+	}
+	if output, err := runPowerShell(`
+$ErrorActionPreference='Stop'
+Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 20 | ForEach-Object { $_.HotFixID + '|' + $_.InstalledOn }
+`); err != nil {
+		errs = append(errs, err.Error())
+	} else {
+		input.Hotfixes = output
+	}
+	return input, errs
 }
 
 func evalW27(input W27Input) CheckResult {
-	enableLUA := findConfigValue(input.RawConfig, "ENABLE_LUA")
-	prompt := findConfigValue(input.RawConfig, "CONSENT_PROMPT_ADMIN")
-	secureDesktop := findConfigValue(input.RawConfig, "PROMPT_SECURE_DESKTOP")
-	status := StatusManual
-	vulnerable := ""
-
-	if enableLUA == "0" {
-		status = StatusVulnerable
-		vulnerable = buildVulnerableConfig("EnableLUA=0", "User Account Control is disabled.")
-	} else if enableLUA == "1" {
-		status = StatusInterview
-	}
-
-	return CheckResult{
-		Status:           status,
-		RawConfig:        input.RawConfig,
-		ProcessedConfig:  buildProcessedConfig("enable_lua="+enableLUA, "consent_prompt_admin="+prompt, "secure_desktop="+secureDesktop),
-		VulnerableConfig: vulnerable,
-	}
+	rawConfig := buildRawConfig("os", input.Os, "hotfixes", input.Hotfixes)
+	return interviewResult("현재 OS Build와 최근 Hotfix 목록을 수집했습니다. 벤더 최신 Build 및 조직의 패치 절차와 대조해야 합니다.", rawConfig)
 }

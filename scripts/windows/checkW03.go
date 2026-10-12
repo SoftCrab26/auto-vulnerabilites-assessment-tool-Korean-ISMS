@@ -1,46 +1,44 @@
 package main
 
+import "strings"
+
 type W03Input struct {
-	LockoutConfig string
+	Accounts string
 }
 
 func checkW03(ctx ScanContext) CheckResult {
 	const code = "W-03"
-	const description = "The account lockout threshold should be configured to 10 or fewer failed attempts."
-	mitreAttack := MitreAttack{
-		tactic:      "Credential Access",
-		techniques:  []string{"T1110"},
-		mitigations: []string{"M1036"},
-	}
-	input, errs := loadW03Input(ctx)
+	const description = "불필요한 계정 제거"
+	input, errs := loadW03Input()
 	result := evalW03(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 
-func loadW03Input(ctx ScanContext) (W03Input, []string) {
-	results, errs := collectCommands(`$p=Join-Path $env:TEMP "w03-security.cfg"; secedit /export /cfg $p /areas SECURITYPOLICY | Out-Null; $line=Select-String -Path $p -Pattern '^\s*LockoutBadCount\s*=' | Select-Object -First 1; if($line){$line.Line.Trim()}else{"LockoutBadCount=NOT_FOUND"}; Remove-Item $p -Force -ErrorAction SilentlyContinue`)
-	return W03Input{LockoutConfig: firstCommandOutput(results)}, errs
+func loadW03Input() (W03Input, []string) {
+	const script = `
+$ErrorActionPreference = 'Stop'
+if (Get-Command Get-LocalUser -ErrorAction SilentlyContinue) {
+  Get-LocalUser | ForEach-Object { $_.Name + '|' + $_.Enabled + '|' + $_.SID.Value }
+} else {
+  Get-CimInstance Win32_UserAccount -Filter "LocalAccount=True" |
+    ForEach-Object { $_.Name + '|' + (-not $_.Disabled) + '|' + $_.SID }
+}
+`
+
+	accounts, err := runPowerShell(script)
+	if err != nil {
+		return W03Input{}, []string{err.Error()}
+	}
+	return W03Input{Accounts: accounts}, nil
 }
 
 func evalW03(input W03Input) CheckResult {
-	value := findConfigValue(input.LockoutConfig, "LockoutBadCount")
-	threshold := safeAtoi(value)
-	status := StatusGood
-	vulnerable := ""
-	if value == "NOT_FOUND" || threshold <= 0 || threshold > 10 {
-		status = StatusVulnerable
-		vulnerable = buildVulnerableConfig(
-			"LockoutBadCount="+value,
-			"The account lockout threshold is missing, disabled, or greater than 10.",
-		)
+	accounts := strings.TrimSpace(input.Accounts)
+	if accounts == "" || strings.HasPrefix(accounts, "ERROR:") {
+		return interviewResult("로컬 계정 목록을 수집할 수 없습니다. 수집 권한과 실행 환경을 확인해야 합니다.", input.Accounts)
 	}
-	return CheckResult{
-		Status:           status,
-		RawConfig:        input.LockoutConfig,
-		ProcessedConfig:  "LockoutBadCount=" + value,
-		VulnerableConfig: vulnerable,
-	}
+
+	return interviewResult("로컬 계정 목록을 수집했습니다. 업무 계정 목록과 대조하여 불필요 계정을 확인해야 합니다.", input.Accounts)
 }

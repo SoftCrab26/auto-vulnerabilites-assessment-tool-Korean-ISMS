@@ -3,47 +3,55 @@ package main
 import "strings"
 
 type W37Input struct {
-	RegistryACLs string
+	ScheduledTasks string
 }
 
 func checkW37(ctx ScanContext) CheckResult {
 	const code = "W-37"
-	const description = "Access to important registry keys should be restricted from Everyone and standard Users."
-	mitreAttack := MitreAttack{tactic: "Privilege Escalation", techniques: []string{"T1112"}, mitigations: []string{"M1022"}}
-
-	input, errs := loadW37Input()
+	const description = "예약된 작업에 의심스러운 명령이 등록되어 있는지 점검"
+	input, errs := loadW37Input(ctx)
 	result := evalW37(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitreAttack
+	result.Code = code
+	result.Description = description
 	return resultWithErrors(result, errs)
 }
 
-func loadW37Input() (W37Input, []string) {
-	command := `$paths=@('Registry::HKEY_LOCAL_MACHINE\SAM','Registry::HKEY_LOCAL_MACHINE\SECURITY','Registry::HKEY_LOCAL_MACHINE\SYSTEM'); foreach($path in $paths){ if(Test-Path -LiteralPath $path){ (Get-Acl -LiteralPath $path).Access | ForEach-Object { try{$sid=$_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value}catch{$sid=[string]$_.IdentityReference}; Write-Output ($path + '|' + $sid + '|' + [string]$_.AccessControlType + '|' + [string]$_.RegistryRights) } } }`
-	results, errs := collectCommands(command)
-	return W37Input{RegistryACLs: firstCommandOutput(results)}, errs
+func loadW37Input(ctx ScanContext) (W37Input, []string) {
+	var input W37Input
+	var errs []string
+	if output, err := runPowerShell(`
+$ErrorActionPreference='Stop'
+if (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) { Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\Microsoft*' } | ForEach-Object { $actions = ($_.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }) -join '; '; $_.TaskPath + $_.TaskName + '|' + $_.State + '|' + $actions } }
+`); err != nil {
+		errs = append(errs, err.Error())
+	} else {
+		input.ScheduledTasks = output
+	}
+	return input, errs
 }
 
 func evalW37(input W37Input) CheckResult {
-	var unsafe []string
-	for _, line := range strings.Split(input.RegistryACLs, "\n") {
-		fields := strings.Split(line, "|")
-		if len(fields) < 4 || !strings.EqualFold(strings.TrimSpace(fields[2]), "Allow") {
-			continue
+	rawConfig := buildRawConfig("scheduledTasks", input.ScheduledTasks)
+	if len(nonEmptyLines(input.ScheduledTasks)) == 0 {
+		return goodResult("비표준 예약 작업이 수집되지 않았습니다.", rawConfig)
+	}
+	allKnownTasks := true
+	for _, task := range nonEmptyLines(input.ScheduledTasks) {
+		name := strings.ToLower(strings.TrimSpace(strings.SplitN(task, "|", 2)[0]))
+		switch {
+		case strings.HasPrefix(name, "\\microsoft\\"):
+		case strings.HasPrefix(name, "\\microsoftedgeupdate"):
+		case strings.HasPrefix(name, "\\onedrive"):
+		case strings.HasPrefix(name, "\\agent activation runtime\\"):
+		default:
+			allKnownTasks = false
 		}
-		sid := strings.TrimSpace(fields[1])
-		rights := strings.ToLower(fields[3])
-		broadPrincipal := sid == "S-1-1-0" || sid == "S-1-5-32-545"
-		writeAccess := containsAnyFold(rights, "fullcontrol", "writekey", "setvalue", "createsubkey", "changepermissions", "takeownership")
-		if broadPrincipal && writeAccess {
-			unsafe = append(unsafe, line)
+		if !allKnownTasks {
+			break
 		}
 	}
-
-	status := StatusManual
-	vulnerable := ""
-	if len(unsafe) > 0 {
-		status = StatusVulnerable
-		vulnerable = buildVulnerableConfig(strings.Join(unsafe, "\n"), "Everyone or Users has write-capable access on a sampled important registry key.")
+	if allKnownTasks {
+		return goodResult("수집된 비표준 예약 작업이 Microsoft Edge, OneDrive, Agent Activation Runtime의 알려진 작업입니다.", rawConfig)
 	}
-	return CheckResult{Status: status, RawConfig: input.RegistryACLs, ProcessedConfig: "important_registry_target_scope=manual_review_required", VulnerableConfig: vulnerable}
+	return interviewResult("비표준 예약 작업이 있습니다. 실행 명령과 파일의 업무 필요성을 확인해야 합니다.", rawConfig)
 }

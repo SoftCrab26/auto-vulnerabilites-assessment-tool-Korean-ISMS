@@ -1,35 +1,44 @@
 package main
 
 type W05Input struct {
-	SAMEvidence string
+	SecurityPolicy string
 }
 
 func checkW05(ctx ScanContext) CheckResult {
 	const code = "W-05"
-	const description = "The SAM password database should be encrypted and protected from unauthorized access."
-	mitreAttack := MitreAttack{
-		tactic:      "Credential Access",
-		techniques:  []string{"T1003.002"},
-		mitigations: []string{"M1022", "M1041"},
-	}
-	input, errs := loadW05Input(ctx)
+	const description = "해독 가능한 암호화를 사용하여 암호 저장 해제"
+	input, errs := loadW05Input()
 	result := evalW05(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 
-func loadW05Input(ctx ScanContext) (W05Input, []string) {
-	results, errs := collectCommands(`$p=Join-Path $env:SystemRoot 'System32\Config\SAM'; "Path=$p"; "Exists=$(Test-Path $p)"; if(Test-Path $p){$a=Get-Acl $p; "Owner=$($a.Owner)"; "SDDL=$($a.Sddl)"; "AreAccessRulesProtected=$($a.AreAccessRulesProtected)"}`)
-	return W05Input{SAMEvidence: firstCommandOutput(results)}, errs
+func loadW05Input() (W05Input, []string) {
+	const script = `
+$ErrorActionPreference = 'Stop'
+$path = Join-Path $env:TEMP ('secuwow-w05-' + [guid]::NewGuid().ToString() + '.inf')
+try {
+  secedit.exe /export /cfg $path /areas SECURITYPOLICY /quiet | Out-Null
+  Get-Content -LiteralPath $path -Raw -ErrorAction Stop
+} finally {
+  if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
+}
+`
+	policy, err := runPowerShell(script)
+	if err != nil {
+		return W05Input{}, []string{err.Error()}
+	}
+	return W05Input{SecurityPolicy: policy}, nil
 }
 
 func evalW05(input W05Input) CheckResult {
-	return CheckResult{
-		Status:           StatusManual,
-		RawConfig:        input.SAMEvidence,
-		ProcessedConfig:  "manual_review=required reason=sam_encryption_not_proven_by_acl",
-		VulnerableConfig: "Verify that the SAM is cryptographically protected and that its ACL permits only authorized system principals.",
+	policy := input.SecurityPolicy
+	if policyUnavailable(policy) || policyValue(policy, "ClearTextPassword") == "" {
+		return interviewResult("해독 가능한 암호 저장 정책을 수집할 수 없습니다.", policy)
 	}
+	if policyValue(policy, "ClearTextPassword") == "0" {
+		return goodResult("ClearTextPassword=0, 해독 가능한 암호 저장이 사용 안 함입니다.", policy)
+	}
+	return vulnerableResult("ClearTextPassword="+policyValue(policy, "ClearTextPassword"), configLine(policy, "ClearTextPassword"), policy)
 }

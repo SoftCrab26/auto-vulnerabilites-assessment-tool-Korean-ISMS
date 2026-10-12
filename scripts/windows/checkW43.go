@@ -3,50 +3,56 @@ package main
 import "strings"
 
 type W43Input struct {
-	EventLogACLs string
+	EventLogAcl string
 }
 
 func checkW43(ctx ScanContext) CheckResult {
 	const code = "W-43"
-	const description = "Event log files should not grant write access to Everyone."
-	mitreAttack := MitreAttack{tactic: "Defense Evasion", techniques: []string{"T1070.001", "T1222.001"}, mitigations: []string{"M1022", "M1047"}}
-
-	input, errs := loadW43Input()
+	const description = "이벤트 로그 파일 접근 통제 설정"
+	input, errs := loadW43Input(ctx)
 	result := evalW43(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitreAttack
+	result.Code = code
+	result.Description = description
 	return resultWithErrors(result, errs)
 }
 
-func loadW43Input() (W43Input, []string) {
-	command := `$dir=Join-Path $env:windir 'System32\winevt\Logs'; Get-ChildItem -LiteralPath $dir -Filter '*.evtx' -File | Sort-Object FullName | ForEach-Object { $file=$_; (Get-Acl -LiteralPath $file.FullName).Access | ForEach-Object { try{$sid=$_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value}catch{$sid=[string]$_.IdentityReference}; Write-Output ($file.FullName + '|' + $sid + '|' + [string]$_.AccessControlType + '|' + [string]$_.FileSystemRights) } }`
-	results, errs := collectCommands(command)
-	return W43Input{EventLogACLs: firstCommandOutput(results)}, errs
+func loadW43Input(ctx ScanContext) (W43Input, []string) {
+	var input W43Input
+	var errs []string
+	if output, err := runPowerShell(`
+$ErrorActionPreference='Stop'
+foreach ($path in @(
+    (Join-Path $env:SystemRoot 'System32\config'),
+    (Join-Path $env:SystemRoot 'System32\LogFiles'),
+    (Join-Path $env:SystemRoot 'System32\winevt\Logs')
+  )) {
+    if (Test-Path -LiteralPath $path) {
+      (Get-Acl -LiteralPath $path).Access | ForEach-Object { $path + '|' + $_.IdentityReference.Value + '|' + $_.FileSystemRights + '|' + $_.AccessControlType }
+    }
+  }
+`); err != nil {
+		errs = append(errs, err.Error())
+	} else {
+		input.EventLogAcl = output
+	}
+	return input, errs
 }
 
 func evalW43(input W43Input) CheckResult {
-	if strings.TrimSpace(input.EventLogACLs) == "" {
-		return CheckResult{Status: StatusManual, RawConfig: input.EventLogACLs, ProcessedConfig: "event_log_acl=evidence_unavailable"}
+	rawConfig := buildRawConfig("eventLogAcl", input.EventLogAcl)
+	acl := strings.ToLower(input.EventLogAcl)
+	if evidenceUnavailable(acl) {
+		return interviewResult("이벤트 로그 디렉터리 ACL을 수집할 수 없습니다.", rawConfig)
 	}
-
-	var unsafe []string
-	for _, line := range strings.Split(input.EventLogACLs, "\n") {
-		fields := strings.Split(line, "|")
-		if len(fields) < 4 || strings.TrimSpace(fields[1]) != "S-1-1-0" || !strings.EqualFold(strings.TrimSpace(fields[2]), "Allow") {
-			continue
+	if strings.Contains(acl, "|everyone|") || strings.Contains(acl, "|모든 사용자|") || strings.Contains(acl, "|s-1-1-0|") {
+		var vulnerableLines []string
+		for _, line := range nonEmptyLines(input.EventLogAcl) {
+			lower := strings.ToLower(line)
+			if strings.Contains(lower, "|everyone|") || strings.Contains(lower, "|모든 사용자|") || strings.Contains(lower, "|s-1-1-0|") {
+				vulnerableLines = append(vulnerableLines, line)
+			}
 		}
-		rights := strings.ToLower(fields[3])
-		if containsAnyFold(rights, "fullcontrol", "modify", "write", "delete", "changepermissions", "takeownership") {
-			unsafe = append(unsafe, line)
-		}
+		return vulnerableResult("이벤트 로그 디렉터리에 Everyone 권한이 있습니다.", strings.Join(vulnerableLines, "\n"), rawConfig)
 	}
-
-	if len(unsafe) > 0 {
-		return CheckResult{
-			Status:           StatusVulnerable,
-			RawConfig:        input.EventLogACLs,
-			ProcessedConfig:  "everyone_write_access=true",
-			VulnerableConfig: strings.Join(unsafe, "\n"),
-		}
-	}
-	return CheckResult{Status: StatusGood, RawConfig: input.EventLogACLs, ProcessedConfig: "everyone_write_access=false"}
+	return goodResult("이벤트 로그 디렉터리 ACL에 Everyone이 확인되지 않았습니다.", rawConfig)
 }

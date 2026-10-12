@@ -1,50 +1,44 @@
 package main
 
-import "strings"
-
 type W24Input struct {
-	RawConfig string
+	ServiceMSFTPSVC string
+	ServiceFtpsvc   string
 }
 
 func checkW24(ctx ScanContext) CheckResult {
 	const code = "W-24"
-	const description = "The built-in Guest account should be disabled."
-	mitreAttack := MitreAttack{
-		tactic:      "Persistence",
-		techniques:  []string{"T1136.001"},
-		mitigations: []string{"M1018"},
-	}
-
+	const description = "FTP 접근 제어 설정"
 	input, errs := loadW24Input(ctx)
 	result := evalW24(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 
 func loadW24Input(ctx ScanContext) (W24Input, []string) {
-	commands, errs := collectCommands(`$u=Get-CimInstance Win32_UserAccount -ErrorAction SilentlyContinue | Where-Object {$_.LocalAccount -and $_.SID -match '-501$'} | Select-Object -First 1; if($null -eq $u){"EXISTS=false"}else{"EXISTS=true";"NAME=$($u.Name)";"ENABLED=$(-not [bool]$u.Disabled)"}`)
-	return W24Input{RawConfig: firstCommandOutput(commands)}, errs
+	var input W24Input
+	var errs []string
+	if ctx.ServiceErr != nil {
+		errs = append(errs, ctx.ServiceErr.Error())
+	} else if service, ok := windowsService(ctx.Services, "MSFTPSVC"); ok {
+		input.ServiceMSFTPSVC = serviceEvidence(service)
+	} else {
+		input.ServiceMSFTPSVC = "NOT_INSTALLED"
+	}
+	if ctx.ServiceErr != nil {
+		errs = append(errs, ctx.ServiceErr.Error())
+	} else if service, ok := windowsService(ctx.Services, "ftpsvc"); ok {
+		input.ServiceFtpsvc = serviceEvidence(service)
+	} else {
+		input.ServiceFtpsvc = "NOT_INSTALLED"
+	}
+	return input, errs
 }
 
 func evalW24(input W24Input) CheckResult {
-	exists := strings.ToLower(findConfigValue(input.RawConfig, "EXISTS"))
-	enabled := strings.ToLower(findConfigValue(input.RawConfig, "ENABLED"))
-	status := StatusManual
-	vulnerable := ""
-	if exists == "true" && enabled == "false" {
-		status = StatusGood
-	} else if exists == "true" && enabled == "true" {
-		status = StatusVulnerable
-		vulnerable = buildVulnerableConfig("guest_enabled=true", "The built-in Guest account is enabled.")
-	} else if exists == "false" {
-		status = StatusNotApplicable
+	rawConfig := buildRawConfig("service.MSFTPSVC", input.ServiceMSFTPSVC, "service.ftpsvc", input.ServiceFtpsvc)
+	if isDisabled(input.ServiceMSFTPSVC) && isDisabled(input.ServiceFtpsvc) {
+		return goodResult("FTP 서비스를 사용하지 않습니다.", rawConfig)
 	}
-	return CheckResult{
-		Status:           status,
-		RawConfig:        input.RawConfig,
-		ProcessedConfig:  buildProcessedConfig("guest_exists="+exists, "guest_enabled="+enabled),
-		VulnerableConfig: vulnerable,
-	}
+	return interviewResult("FTP 서비스가 구동 중입니다. 홈 디렉터리 ACL, 익명 인증, IP 접근 제어를 IIS 설정에서 확인해야 합니다.", rawConfig)
 }
