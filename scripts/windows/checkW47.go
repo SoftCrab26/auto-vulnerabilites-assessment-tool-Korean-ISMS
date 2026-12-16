@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strconv"
 	"strings"
 )
 
@@ -14,51 +13,56 @@ type W47Input struct {
 func checkW47(ctx ScanContext) CheckResult {
 	const code = "W-47"
 	const description = "화면보호기 설정"
-	input, errs := loadW47Input(ctx)
-	result := evalW47(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW47Input(ctx)
+	return newCheckResultBuilder(evalW47(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW47Input(ctx ScanContext) (W47Input, []string) {
+func loadW47Input(ctx ScanContext) (W47Input, bool, error) {
 	var input W47Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'; $path='HKCU:\Control Panel\Desktop'; $name='ScreenSaveActive'
 if(-not(Test-Path -LiteralPath $path -ErrorAction Stop)){'__MISSING__'}else{$item=Get-ItemProperty -LiteralPath $path -ErrorAction Stop;$p=$item.PSObject.Properties[$name];if($null -eq $p){'__MISSING__'}elseif($null -eq $p.Value){'__EMPTY__'}else{[string]$p.Value}}
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.RegScreenSaveActive = output
+		hasData = true
 	}
-	if output, err := runPowerShell(`
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'; $path='HKCU:\Control Panel\Desktop'; $name='ScreenSaveTimeOut'
 if(-not(Test-Path -LiteralPath $path -ErrorAction Stop)){'__MISSING__'}else{$item=Get-ItemProperty -LiteralPath $path -ErrorAction Stop;$p=$item.PSObject.Properties[$name];if($null -eq $p){'__MISSING__'}elseif($null -eq $p.Value){'__EMPTY__'}else{[string]$p.Value}}
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.RegScreenSaveTimeOut = output
+		hasData = true
 	}
-	if output, err := runPowerShell(`
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'; $path='HKCU:\Control Panel\Desktop'; $name='ScreenSaverIsSecure'
 if(-not(Test-Path -LiteralPath $path -ErrorAction Stop)){'__MISSING__'}else{$item=Get-ItemProperty -LiteralPath $path -ErrorAction Stop;$p=$item.PSObject.Properties[$name];if($null -eq $p){'__MISSING__'}elseif($null -eq $p.Value){'__EMPTY__'}else{[string]$p.Value}}
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.RegScreenSaverIsSecure = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW47(input W47Input) CheckResult {
 	rawConfig := buildRawConfig("reg.screenSaveActive", input.RegScreenSaveActive, "reg.screenSaveTimeOut", input.RegScreenSaveTimeOut, "reg.screenSaverIsSecure", input.RegScreenSaverIsSecure)
 	active, timeout, secure := input.RegScreenSaveActive, intValue(input.RegScreenSaveTimeOut, -1), input.RegScreenSaverIsSecure
+	processed := buildRawConfig("ScreenSaveActive", active, "ScreenSaveTimeOut", input.RegScreenSaveTimeOut, "ScreenSaverIsSecure", secure)
 	if registryNotSet(active) && registryNotSet(input.RegScreenSaveTimeOut) && registryNotSet(secure) {
-		return interviewResult("대화형 사용자 또는 GPO의 화면보호기 설정을 수집할 수 없습니다.", rawConfig)
+		return interviewResult(processed, rawConfig)
 	}
 	if active == "1" && timeout > 0 && timeout <= 600 && secure == "1" {
-		return goodResult("화면보호기, 10분 이하 대기 시간, 암호 보호가 설정되어 있습니다.", rawConfig)
+		return goodResult(processed, rawConfig)
 	}
 	var vulnerableLines []string
 	if active != "1" {
@@ -70,5 +74,5 @@ func evalW47(input W47Input) CheckResult {
 	if secure != "1" {
 		vulnerableLines = append(vulnerableLines, "ScreenSaverIsSecure="+secure)
 	}
-	return vulnerableResult("ScreenSaveActive="+active+", ScreenSaveTimeOut="+strconv.Itoa(timeout)+", ScreenSaverIsSecure="+secure, strings.Join(vulnerableLines, "\n"), rawConfig)
+	return vulnerableResult(processed, strings.Join(vulnerableLines, "\n"), rawConfig)
 }

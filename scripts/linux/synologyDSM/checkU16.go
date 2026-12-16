@@ -9,7 +9,6 @@ func checkU16(ScanContext) CheckResult {
 	result := evalU16(input)
 	result.Code = "U-16"
 	result.Description = "/etc/passwd must be root-owned with mode 0644 or more restrictive."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1003.008"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

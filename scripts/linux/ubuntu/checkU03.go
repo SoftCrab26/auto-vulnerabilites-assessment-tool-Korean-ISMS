@@ -11,18 +11,12 @@ type U03Input struct {
 func checkU03(ctx ScanContext) CheckResult {
 	const code = "U-03"
 	const description = "Account lockout thresholds should be configured to limit brute-force sign-in attempts."
-	mitreAttack := MitreAttack{
-		Tactic:      "Credential Access",
-		Techniques:  []string{"T1110"}, // Brute Force
-		Mitigations: []string{"M1036"}, // Account Use Policies
-	}
 
 	input, errs := loadU03Input()
 
 	result := evalU03(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

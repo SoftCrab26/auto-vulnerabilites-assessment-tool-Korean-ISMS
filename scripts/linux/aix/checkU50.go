@@ -16,7 +16,6 @@ func checkU50(ctx ScanContext) CheckResult {
 	result := evalU50(input)
 	result.Code = "U-50"
 	result.Description = "Restrict DNS zone transfers to authorized hosts."
-	result.MitreAttack = MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

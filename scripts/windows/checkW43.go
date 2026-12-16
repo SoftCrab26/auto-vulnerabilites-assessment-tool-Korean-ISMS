@@ -9,17 +9,18 @@ type W43Input struct {
 func checkW43(ctx ScanContext) CheckResult {
 	const code = "W-43"
 	const description = "이벤트 로그 파일 접근 통제 설정"
-	input, errs := loadW43Input(ctx)
-	result := evalW43(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW43Input(ctx)
+	return newCheckResultBuilder(evalW43(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW43Input(ctx ScanContext) (W43Input, []string) {
+func loadW43Input(ctx ScanContext) (W43Input, bool, error) {
 	var input W43Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'
 foreach ($path in @(
     (Join-Path $env:SystemRoot 'System32\config'),
@@ -30,19 +31,20 @@ foreach ($path in @(
       (Get-Acl -LiteralPath $path).Access | ForEach-Object { $path + '|' + $_.IdentityReference.Value + '|' + $_.FileSystemRights + '|' + $_.AccessControlType }
     }
   }
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.EventLogAcl = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW43(input W43Input) CheckResult {
 	rawConfig := buildRawConfig("eventLogAcl", input.EventLogAcl)
 	acl := strings.ToLower(input.EventLogAcl)
 	if evidenceUnavailable(acl) {
-		return interviewResult("이벤트 로그 디렉터리 ACL을 수집할 수 없습니다.", rawConfig)
+		return interviewResult("eventLogAcl=<unavailable>", rawConfig)
 	}
 	if strings.Contains(acl, "|everyone|") || strings.Contains(acl, "|모든 사용자|") || strings.Contains(acl, "|s-1-1-0|") {
 		var vulnerableLines []string
@@ -52,7 +54,7 @@ func evalW43(input W43Input) CheckResult {
 				vulnerableLines = append(vulnerableLines, line)
 			}
 		}
-		return vulnerableResult("이벤트 로그 디렉터리에 Everyone 권한이 있습니다.", strings.Join(vulnerableLines, "\n"), rawConfig)
+		return vulnerableResult(input.EventLogAcl, strings.Join(vulnerableLines, "\n"), rawConfig)
 	}
-	return goodResult("이벤트 로그 디렉터리 ACL에 Everyone이 확인되지 않았습니다.", rawConfig)
+	return goodResult(input.EventLogAcl, rawConfig)
 }

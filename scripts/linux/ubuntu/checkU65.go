@@ -11,18 +11,12 @@ type U65Input struct {
 func checkU65(ctx ScanContext) CheckResult {
 	const code = "U-65"
 	const description = "NTP time synchronization should be properly configured."
-	mitreAttack := MitreAttack{
-		Tactic:      "Defense Evasion",
-		Techniques:  []string{"T1070"},
-		Mitigations: []string{"M1029"},
-	}
 
 	input, errs := loadU65Input()
 
 	result := evalU65(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

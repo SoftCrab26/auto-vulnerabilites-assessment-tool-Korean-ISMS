@@ -134,7 +134,7 @@ async def export_from_detail(
         else:
             raise ValueError("상세결과보고서 엑셀을 업로드하거나 최근 생성 파일을 선택하세요.")
 
-        result = export_from_detailed_report(src)
+        result = export_from_detailed_report(src, guidelines=guidelines_as_dicts(db))
         logs = result.logs
         files = result.files
     except Exception as exc:  # noqa: BLE001 — surface to UI

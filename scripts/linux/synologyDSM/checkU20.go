@@ -16,7 +16,6 @@ func checkU20(ctx ScanContext) CheckResult {
 	result := evalU20(input)
 	result.Code = "U-20"
 	result.Description = "Active inetd configuration must be root-owned with mode 0600 or more restrictive."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

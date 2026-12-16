@@ -9,7 +9,6 @@ func checkU54(ctx ScanContext) CheckResult {
 	result := evalU54(input)
 	result.Code = "U-54"
 	result.Description = "Unencrypted FTP service should be disabled."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

@@ -13,18 +13,12 @@ type U63Input struct {
 func checkU63(ctx ScanContext) CheckResult {
 	const code = "U-63"
 	const description = "/etc/sudoers should be owned by root with permission exactly 640."
-	mitreAttack := MitreAttack{
-		Tactic:      "Privilege Escalation",
-		Techniques:  []string{"T1548.003"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU63Input()
 
 	result := evalU63(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

@@ -85,13 +85,12 @@ func joinErrors(errs []string) string {
 	return strings.Join(errs, "\n")
 }
 
-func errorResult(code, description string, mitre MitreAttack, errs []string) CheckResult {
+func errorResult(code, description string, errs []string) CheckResult {
 	return CheckResult{
 		Code:        code,
 		Description: description,
 		Status:      StatusError,
 		ErrMsg:      joinErrors(errs),
-		MitreAttack: mitre,
 	}
 }
 

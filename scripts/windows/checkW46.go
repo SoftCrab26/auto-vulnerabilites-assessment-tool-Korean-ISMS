@@ -9,29 +9,32 @@ type W46Input struct {
 func checkW46(ctx ScanContext) CheckResult {
 	const code = "W-46"
 	const description = "SAM 파일 접근 통제 설정"
-	input, errs := loadW46Input(ctx)
-	result := evalW46(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW46Input(ctx)
+	return newCheckResultBuilder(evalW46(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW46Input(ctx ScanContext) (W46Input, []string) {
+func loadW46Input(ctx ScanContext) (W46Input, bool, error) {
 	var input W46Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'
 $path = Join-Path $env:SystemRoot 'System32\config\SAM'; (Get-Acl -LiteralPath $path).Access | ForEach-Object { $_.IdentityReference.Value + '|' + $_.FileSystemRights + '|' + $_.AccessControlType }
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.SamAcl = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW46(input W46Input) CheckResult {
 	rawConfig := buildRawConfig("samAcl", input.SamAcl)
+	processed := "samAcl=" + input.SamAcl
 	var vulnerableLines []string
 	for _, line := range nonEmptyLines(input.SamAcl) {
 		identity := strings.ToLower(strings.TrimSpace(strings.SplitN(line, "|", 2)[0]))
@@ -40,7 +43,7 @@ func evalW46(input W46Input) CheckResult {
 		}
 	}
 	if len(vulnerableLines) > 0 {
-		return vulnerableResult("SAM 파일 ACL에 일반 사용자 권한이 있습니다.", strings.Join(vulnerableLines, "\n"), rawConfig)
+		return vulnerableResult(processed, strings.Join(vulnerableLines, "\n"), rawConfig)
 	}
 	restricted := true
 	aclLines := nonEmptyLines(input.SamAcl)
@@ -60,7 +63,7 @@ func evalW46(input W46Input) CheckResult {
 		}
 	}
 	if restricted {
-		return goodResult("SAM 파일 ACL이 SYSTEM과 Administrators의 FullControl로만 제한됩니다.", rawConfig)
+		return goodResult(processed, rawConfig)
 	}
-	return interviewResult("SAM 파일 ACL을 수집했습니다. Administrator/System 외 모든 권한을 검토해야 합니다.", rawConfig)
+	return interviewResult(processed, rawConfig)
 }

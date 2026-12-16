@@ -11,7 +11,6 @@ func checkU03(ctx ScanContext) CheckResult {
 	result := evalU03(input)
 	result.Code = "U-03"
 	result.Description = "Failed login attempts must be limited to between 1 and 10."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1110"}, Mitigations: []string{"M1036"}}
 	return resultWithErrors(result, errs)
 }
 

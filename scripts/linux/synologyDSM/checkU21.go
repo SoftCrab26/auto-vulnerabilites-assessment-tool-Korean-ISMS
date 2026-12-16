@@ -15,7 +15,6 @@ func checkU21(ScanContext) CheckResult {
 	result := evalU21(input)
 	result.Code = "U-21"
 	result.Description = "DSM syslog configuration must be root-owned with mode 0640 or more restrictive."
-	result.MitreAttack = MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1562"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

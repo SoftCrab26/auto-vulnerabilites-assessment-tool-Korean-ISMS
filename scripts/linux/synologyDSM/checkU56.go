@@ -19,7 +19,6 @@ func checkU56(ctx ScanContext) CheckResult {
 	result := evalU56(input)
 	result.Code = "U-56"
 	result.Description = "FTP 접속을 허가된 호스트 또는 IP로 제한해야 합니다."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

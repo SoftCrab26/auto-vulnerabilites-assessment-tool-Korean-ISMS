@@ -197,6 +197,10 @@ def _export_os_group_key(target_os: str) -> str:
         m in raw for m in ("방화벽", "정보보호", "보안장비")
     ):
         return "SECURITY"
+    if any(m in u for m in ("NETWORK", "CISCO", "JUNIPER", "SWITCH", "ROUTER")) or any(
+        m in raw for m in ("네트워크", "스위치", "라우터")
+    ):
+        return "NETWORK"
     if "WINDOW" in u:
         if "SERVER" in u or "서버" in raw:
             return "WINDOWS_SERVER"
@@ -236,6 +240,11 @@ def _is_security_group(os_type: str) -> bool:
     return key in {"SECURITY", "정보보호시스템"} or "정보보호" in (os_type or "")
 
 
+def _is_network_group(os_type: str) -> bool:
+    key = (os_type or "").strip().upper()
+    return key in {"NETWORK", "네트워크"} or "네트워크" in (os_type or "")
+
+
 def _risk_workbook_spec(os_type: str) -> tuple[str, str, int]:
     """Return (template_name, output_stem, host_end_row)."""
     if _is_pc_group(os_type):
@@ -245,6 +254,12 @@ def _risk_workbook_spec(os_type: str) -> tuple[str, str, int]:
             "정보보호시스템_위험분석및평가보고서_양식.xlsm",
             "정보보호시스템_위험분석및평가보고서",
             43,
+        )
+    if _is_network_group(os_type):
+        return (
+            "네트워크_위험분석및평가보고서_양식.xlsm",
+            "네트워크_위험분석및평가보고서",
+            58,
         )
     return "UNIX_서버_위험관리 계획서_양식.xlsm", f"{(os_type or 'LINUX').replace(' ', '_')}_서버_위험분석및평가보고서", 87
 
@@ -381,6 +396,13 @@ def _extract_evidence_section(evidence: str, header: str) -> str:
     return chunks[0].strip()
 
 
+def _guide_item(guidelines: list[dict] | None, target_os: str, code: str) -> dict:
+    """SQLite 취약점 목록 한 행. Windows/DBMS/PC는 코드·OS로 분리, AIX 등은 Linux."""
+    from app.services.json_parser import _guideline_lookup
+
+    return _guideline_lookup(guidelines or [], target_os, code) or {}
+
+
 def _lookup_guide_comment(
     guidelines: list[dict],
     target_os: str,
@@ -388,17 +410,105 @@ def _lookup_guide_comment(
     *,
     kind: str,
 ) -> str:
-    """현황 멘트용 가이드. Windows/DBMS 분리, AIX/Synology 등은 Linux 가이드 사용."""
-    from app.services.json_parser import guide_os_type
+    return str(_guide_item(guidelines, target_os, code).get(kind) or "").strip()
 
-    guide_os = guide_os_type(target_os, code)
-    for g in guidelines or []:
-        if (
-            str(g.get("os_type", "")).lower() == guide_os.lower()
-            and str(g.get("code", "")).lower() == (code or "").lower()
-        ):
-            return str(g.get(kind) or "").strip()
-    return ""
+
+def _apply_guide_titles(
+    ws,
+    guidelines: list[dict] | None,
+    target_os: str,
+    *,
+    code_col: int,
+    title_col: int,
+    start_row: int,
+    end_row: int | None = None,
+) -> None:
+    if ws is None:
+        return
+    last = end_row or int(ws.max_row or start_row)
+    for row in range(start_row, last + 1):
+        code = str(ws.cell(row, code_col).value or "").strip()
+        if not code:
+            continue
+        title = str(_guide_item(guidelines, target_os, code).get("title") or "").strip()
+        if title:
+            ws.cell(row, title_col).value = title
+
+
+def _criteria_prefix(comment: str, *, kind: str) -> str:
+    body = (comment or "").strip()
+    if not body:
+        return ""
+    tag = "양호" if kind == "pass" else "취약"
+    if "■ 기준" in body:
+        return body if body.rstrip().endswith("■ 현황 :") or "■ 현황" in body else body + "\n\n■ 현황 : "
+    return f"■ 기준 : {body} \"{tag}\"\n\n■ 현황 : "
+
+
+def _fill_criteria_db_from_guidelines(ws, target_os: str, guidelines: list[dict] | None) -> None:
+    """상세결과 '기준 DB' 시트를 SQLite 취약점 목록으로 덮어쓴다."""
+    if ws is None:
+        return
+    for row in range(2, int(ws.max_row or 1) + 1):
+        code = str(ws.cell(row, 1).value or "").strip()
+        if not code:
+            continue
+        g = _guide_item(guidelines, target_os, code)
+        title = str(g.get("title") or "").strip()
+        pass_c = str(g.get("pass_comment") or "").strip()
+        fail_c = str(g.get("fail_comment") or "").strip()
+        if title:
+            ws.cell(row, 2).value = title
+        if pass_c:
+            ws.cell(row, 3).value = _criteria_prefix(pass_c, kind="pass")
+        if fail_c:
+            ws.cell(row, 4).value = _criteria_prefix(fail_c, kind="fail")
+        if pass_c or fail_c:
+            ws.cell(row, 5).value = (
+                f"■ 기준 : \n{pass_c}\n{fail_c}\n\n\n■ 현황 : "
+            )
+
+
+def _fill_risk_response_db(
+    ws,
+    code_ws,
+    target_os: str,
+    guidelines: list[dict] | None,
+    *,
+    start_row: int,
+    end_row: int,
+    code_col: int = 4,
+) -> None:
+    """위험보고서 '잠재위험 및 대응책 DB'를 SQLite fail_comment / remediation으로 채운다."""
+    if ws is None or code_ws is None:
+        return
+    for row in range(start_row, end_row + 1):
+        code = str(code_ws.cell(row, code_col).value or "").strip()
+        if not code:
+            continue
+        g = _guide_item(guidelines, target_os, code)
+        fail_c = str(g.get("fail_comment") or "").strip()
+        rem = str(g.get("remediation") or "").strip()
+        db_row = row - 19
+        if db_row < 2:
+            continue
+        if fail_c:
+            ws.cell(db_row, 1).value = fail_c
+        if rem:
+            ws.cell(db_row, 2).value = rem
+
+
+def _risk_status_block(diag, guidelines: list[dict], target_os: str) -> str:
+    result_ko = _status_ko_detail(getattr(diag, "status", "") or "")
+    if result_ko == "양호":
+        body = _build_pass_status_comment(diag, guidelines=guidelines, target_os=target_os)
+        prefix = _criteria_prefix(body, kind="pass")
+    elif result_ko == "취약":
+        body = _build_fail_status_comment(diag, guidelines=guidelines, target_os=target_os)
+        prefix = _criteria_prefix(body, kind="fail")
+    else:
+        return ""
+    return f"{prefix}{body}".strip()
 
 
 _CRITERIA_CACHE: dict[str, dict[str, str]] | None = None
@@ -547,20 +657,12 @@ def _is_korean_comment(text: str) -> bool:
 
 def _item_title_for_status(diag, guidelines: list[dict], target_os: str) -> str:
     code = (getattr(diag, "code", "") or "").strip().upper()
-    criteria = _load_criteria_map().get(code) or {}
-    if criteria.get("title"):
-        return criteria["title"]
-    from app.services.json_parser import guide_os_type
-
-    guide_os = guide_os_type(target_os, code)
-    for g in guidelines or []:
-        if (
-            str(g.get("os_type", "")).lower() == guide_os.lower()
-            and str(g.get("code", "")).lower() == code.lower()
-        ):
-            t = str(g.get("title") or "").strip()
-            if t:
-                return t
+    title = str(_guide_item(guidelines, target_os, code).get("title") or "").strip()
+    if title:
+        return title
+    raw = str(getattr(diag, "title", "") or "").strip()
+    if raw:
+        return raw
     return code or "해당 항목"
 
 
@@ -570,14 +672,8 @@ def _build_pass_status_comment(
     guidelines: list[dict],
     target_os: str,
 ) -> str:
-    """U열: ■ 현황 양호 멘트 — 기준과 같은 일률 문구."""
+    """U열: ■ 현황 양호 멘트 — SQLite 취약점 목록 기준."""
     code = (getattr(diag, "code", "") or "").strip().upper()
-    # 1) 기준 DB 양호 기준을 현황처럼 되풀이 (일률)
-    criteria = _load_criteria_map().get(code) or {}
-    text = _criteria_to_status_comment(criteria.get("pass", ""), kind="pass")
-    if _is_korean_comment(text):
-        return text
-    # 2) 가이드 한국어 (기준 DB 없을 때만)
     raw = _lookup_guide_comment(guidelines, target_os, code, kind="pass_comment")
     text = _to_ham_status_comment(raw, ending="양호함") if raw else ""
     if _is_korean_comment(text):
@@ -592,14 +688,8 @@ def _build_fail_status_comment(
     guidelines: list[dict],
     target_os: str,
 ) -> str:
-    """V열: ■ 현황 취약 멘트 — 기준과 같은 일률 문구."""
+    """V열: ■ 현황 취약 멘트 — SQLite 취약점 목록 기준."""
     code = (getattr(diag, "code", "") or "").strip().upper()
-    # 1) 기준 DB 취약 기준을 현황처럼 되풀이 (일률)
-    criteria = _load_criteria_map().get(code) or {}
-    text = _criteria_to_status_comment(criteria.get("fail", ""), kind="fail")
-    if _is_korean_comment(text):
-        return text
-    # 2) 가이드 한국어 (기준 DB 없을 때만)
     raw = _lookup_guide_comment(guidelines, target_os, code, kind="fail_comment")
     text = _to_ham_status_comment(raw, ending="취약함") if raw else ""
     if _is_korean_comment(text):
@@ -737,6 +827,8 @@ def _fill_host_detail_sheet(
     short_inspection_status: bool = False,
     pass_comment_col: int | None = None,
     fail_comment_col: int | None = None,
+    title_col: int | None = None,
+    threat_col: int | None = None,
 ) -> None:
     mapping = _diag_map(report)
     guides = guidelines or []
@@ -746,6 +838,13 @@ def _fill_host_detail_sheet(
         code = str(ws.cell(row, code_col).value or "").strip()
         if not code:
             continue
+        g = _guide_item(guides, report.target_os, code)
+        title = str(g.get("title") or "").strip()
+        if title_col and title:
+            ws.cell(row, title_col).value = title
+        threat = str(g.get("threat_code") or "").strip()
+        if threat_col and threat:
+            ws.cell(row, threat_col).value = threat
         result_cell = ws.cell(row, result_col)
         diag = mapping.get(code.upper())
         if diag is None:
@@ -777,7 +876,9 @@ def _fill_host_detail_sheet(
                 )
                 ws.cell(row, v_col).alignment = Alignment(wrap_text=True, vertical="top")
         elif evidence_col:
-            if hasattr(diag, "inspection_status"):
+            if g.get("pass_comment") or g.get("fail_comment"):
+                status_text = _risk_status_block(diag, guides, report.target_os)
+            elif hasattr(diag, "inspection_status") and (diag.inspection_status or ""):
                 status_text = diag.inspection_status or ""
             else:
                 status_text = diag.evidence or ""
@@ -1520,6 +1621,7 @@ def generate_detailed_report(
                 short_inspection_status=True,
                 pass_comment_col=21,  # U: 양호 형식 멘트
                 fail_comment_col=22,  # V: 취약 형식 멘트
+                title_col=4,
             )
             _fix_host_stat_formulas(ws)
             _fix_detail_status_formulas(ws, start_row=28, end_row=detail_end)
@@ -1531,6 +1633,19 @@ def generate_detailed_report(
             del wb[sample_name]
         except Exception:
             pass
+
+    guide_os = reports[0].target_os if reports else os_type
+    if "기준 DB" in wb.sheetnames:
+        _fill_criteria_db_from_guidelines(wb["기준 DB"], guide_os, guidelines)
+    if "요약 통계" in wb.sheetnames:
+        _apply_guide_titles(
+            wb["요약 통계"],
+            guidelines,
+            guide_os,
+            code_col=2,
+            title_col=3,
+            start_row=6,
+        )
 
     if created:
         _move_sheets_before(wb, created, "기준 DB")
@@ -1584,6 +1699,8 @@ def _fill_risk_targets_sheet(ws, reports: list[HostReport], sheet_names: list[st
             tos = str(getattr(report, "target_os", "") or "").upper()
             if "WINDOW" in tos and "SERVER" not in tos and "서버" not in str(getattr(report, "target_os", "") or ""):
                 usage = "개인 PC"
+            elif _is_network_group(tos) or "CISCO" in tos or "네트워크" in str(getattr(report, "target_os", "") or ""):
+                usage = "네트워크 장비"
         ws.cell(row, 6).value = usage
         ws.cell(row, 7).value = _cia_int(report, "cia_c")
         ws.cell(row, 8).value = _cia_int(report, "cia_i")
@@ -1702,6 +1819,7 @@ def generate_risk_workbook(
     os_type: str,
     template_name: str | None = None,
     out_prefix: str | None = None,
+    guidelines: list[dict] | None = None,
 ) -> Path:
     spec_template, spec_stem, end_row = _risk_workbook_spec(os_type)
     template_name = template_name or spec_template
@@ -1743,6 +1861,26 @@ def generate_risk_workbook(
         _expand_risk_security_rows(wb["보안수준 통계"], len(reports))
 
     sample_name = "sample" if "sample" in wb.sheetnames else None
+    guides = guidelines or []
+    guide_os = reports[0].target_os if reports else os_type
+    if "요약 통계" in wb.sheetnames:
+        _apply_guide_titles(
+            wb["요약 통계"],
+            guides,
+            guide_os,
+            code_col=3,
+            title_col=4,
+            start_row=6,
+        )
+    if sample_name and "잠재위험 및 대응책 DB" in wb.sheetnames:
+        _fill_risk_response_db(
+            wb["잠재위험 및 대응책 DB"],
+            wb[sample_name],
+            guide_os,
+            guides,
+            start_row=21,
+            end_row=end_row,
+        )
     if sample_name:
         for report, sheet_name in zip(reports, sheet_names):
             if sheet_name in wb.sheetnames:
@@ -1764,9 +1902,11 @@ def generate_risk_workbook(
                 op_col=None,
                 start_row=21,
                 end_row=end_row,
+                guidelines=guides,
+                threat_col=12,
             )
             _reapply_risk_result_cf(ws, start_row=21, end_row=end_row)
-            if _is_pc_group(os_type) or _is_security_group(os_type):
+            if _is_pc_group(os_type) or _is_security_group(os_type) or _is_network_group(os_type):
                 for row in range(21, end_row + 1):
                     if not str(ws.cell(row, 4).value or "").strip():
                         continue
@@ -1835,7 +1975,7 @@ def export_reports(
     if options.summary:
         for os_type, group in groups.items():
             logs.append(f"[{datetime.now():%H:%M:%S}] {os_type} 위험분석 및 평가 보고서 생성 중... ({len(group)} hosts)")
-            path = generate_risk_workbook(group, os_type)
+            path = generate_risk_workbook(group, os_type, guidelines=guides)
             files.append(path.name)
             logs.append(f"[{datetime.now():%H:%M:%S}]   - 완료: {path.name}")
 

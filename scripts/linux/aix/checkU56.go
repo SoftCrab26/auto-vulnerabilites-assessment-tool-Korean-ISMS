@@ -13,7 +13,6 @@ func checkU56(ctx ScanContext) CheckResult {
 	result := evalU56(input)
 	result.Code = "U-56"
 	result.Description = "Restrict FTP access by authorized hosts."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

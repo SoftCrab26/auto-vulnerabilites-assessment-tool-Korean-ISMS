@@ -17,7 +17,6 @@ func checkU25(ctx ScanContext) CheckResult {
 	result := evalU25(loadU25Input())
 	result.Code = "U-25"
 	result.Description = "World-writable regular files must be inventoried and justified."
-	result.MitreAttack = MitreAttack{Tactic: "Privilege Escalation", Techniques: []string{"T1222.002"}, Mitigations: []string{"M1022"}}
 	return result
 }
 

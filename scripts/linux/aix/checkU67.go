@@ -21,11 +21,10 @@ type U67Input struct {
 func checkU67(ctx ScanContext) CheckResult {
 	const code = "U-67"
 	const description = "/var/adm and key AIX logs should have secure root ownership and modes."
-	mitre := MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1562"}, Mitigations: []string{"M1022"}}
 
 	input, errs := loadU67Input()
 	result := evalU67(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	return resultWithErrors(result, errs)
 }
 

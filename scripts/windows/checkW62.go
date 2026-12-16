@@ -9,31 +9,34 @@ type W62Input struct {
 func checkW62(ctx ScanContext) CheckResult {
 	const code = "W-62"
 	const description = "시작프로그램 목록 분석"
-	input, errs := loadW62Input(ctx)
-	result := evalW62(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW62Input(ctx)
+	return newCheckResultBuilder(evalW62(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW62Input(ctx ScanContext) (W62Input, []string) {
+func loadW62Input(ctx ScanContext) (W62Input, bool, error) {
 	var input W62Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'
 Get-CimInstance Win32_StartupCommand | ForEach-Object { $_.Name + '|' + $_.Command + '|' + $_.Location }
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.StartupCommands = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW62(input W62Input) CheckResult {
 	rawConfig := buildRawConfig("startupCommands", input.StartupCommands)
+	processed := "startupCommands=" + input.StartupCommands
 	if len(nonEmptyLines(input.StartupCommands)) == 0 {
-		return goodResult("시작 프로그램이 수집되지 않았습니다.", rawConfig)
+		return goodResult(processed, rawConfig)
 	}
 	allKnownCommands := true
 	for _, command := range nonEmptyLines(input.StartupCommands) {
@@ -44,7 +47,7 @@ func evalW62(input W62Input) CheckResult {
 		}
 	}
 	if allKnownCommands {
-		return goodResult("수집된 시작 프로그램이 Windows OneDrive 기본 구성 요소입니다.", rawConfig)
+		return goodResult(processed, rawConfig)
 	}
-	return interviewResult("시작 프로그램 목록을 수집했습니다. 불필요하거나 의심스러운 항목을 정기 검토해야 합니다.", rawConfig)
+	return interviewResult(processed, rawConfig)
 }

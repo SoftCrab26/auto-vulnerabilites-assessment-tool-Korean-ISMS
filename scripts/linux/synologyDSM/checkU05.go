@@ -15,11 +15,6 @@ func checkU05(ctx ScanContext) CheckResult {
 	result := evalU05(input)
 	result.Code = "U-05"
 	result.Description = "Only root may have UID 0."
-	result.MitreAttack = MitreAttack{
-		Tactic:      "Privilege Escalation",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1026"},
-	}
 	return resultWithErrors(result, errs)
 }
 

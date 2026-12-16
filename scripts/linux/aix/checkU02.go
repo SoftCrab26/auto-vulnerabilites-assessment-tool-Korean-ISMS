@@ -11,7 +11,6 @@ func checkU02(ctx ScanContext) CheckResult {
 	result := evalU02(input)
 	result.Code = "U-02"
 	result.Description = "Password length and character-class complexity must be enforced."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1110"}, Mitigations: []string{"M1027"}}
 	return resultWithErrors(result, errs)
 }
 

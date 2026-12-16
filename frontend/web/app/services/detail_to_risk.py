@@ -304,9 +304,10 @@ def parse_detailed_report(path: Path) -> list[ParsedHost]:
         cached_status = _load_cached_inspection_status(path)
         hosts: list[ParsedHost] = []
         used_sheets: set[str] = set()
+        targets = list(_iter_target_rows(wb["점검대상"])) if "점검대상" in wb.sheetnames else []
 
         if "점검대상" in wb.sheetnames:
-            for row in _iter_target_rows(wb["점검대상"]):
+            for row in targets:
                 sheet = _sheet_by_name(wb, row["hostname"])
                 items = (
                     _parse_host_items(sheet, criteria, cached_status, summary_codes)
@@ -357,6 +358,23 @@ def parse_detailed_report(path: Path) -> list[ParsedHost]:
 
         if not hosts:
             raise ValueError("상세결과보고서에서 호스트 시트를 찾지 못했습니다.")
+        first_code = _first_item_code(hosts)
+        if first_code.startswith("N-"):
+            for host, row in zip(hosts, targets):
+                host.usage = host.usage or row.get("usage") or "네트워크 장비"
+                if not host.ip_address or host.ip_address in {"-", ""}:
+                    ip = row.get("ip_address") or ""
+                    host.ip_address = "" if ip in {"-", ""} else ip
+                if not host.target_os or host.target_os == "Linux":
+                    host.target_os = row.get("target_os") or "NETWORK"
+                host.cia_c = row.get("cia_c", host.cia_c)
+                host.cia_i = row.get("cia_i", host.cia_i)
+                host.cia_a = row.get("cia_a", host.cia_a)
+            for host in hosts:
+                if not host.target_os or host.target_os == "Linux":
+                    host.target_os = "NETWORK"
+                if not host.usage:
+                    host.usage = "네트워크 장비"
         return hosts
     finally:
         wb.close()
@@ -376,12 +394,14 @@ def _os_group_from_hosts(hosts: list[ParsedHost]) -> str:
         return "WINDOWS"
     if code.startswith("S-"):
         return "SECURITY"
+    if code.startswith("N-"):
+        return "NETWORK"
     if code.startswith("D-"):
         return "DBMS"
     return _export_os_group_key(hosts[0].target_os if hosts else "")
 
 
-def export_from_detailed_report(path: Path) -> ExportResult:
+def export_from_detailed_report(path: Path, guidelines: list | None = None) -> ExportResult:
     logs: list[str] = []
     files: list[str] = []
     if not path.exists() or not path.is_file():
@@ -394,7 +414,7 @@ def export_from_detailed_report(path: Path) -> ExportResult:
     logs.append(
         f"[{datetime.now():%H:%M:%S}] 호스트 {len(hosts)}대, 자산유형 {os_type}, 항목 {code or '-'}…"
     )
-    if code and not code.startswith(("U-", "PC-", "S-")):
+    if code and not code.startswith(("U-", "PC-", "S-", "N-")):
         logs.append(
             f"[{datetime.now():%H:%M:%S}]   - [안내] 이 자산유형({code})은 UNIX 양식 기준으로 변환되며 "
             f"항목 결과는 N/A로 남을 수 있습니다."
@@ -403,7 +423,7 @@ def export_from_detailed_report(path: Path) -> ExportResult:
     EXPORT_DIR.mkdir(parents=True, exist_ok=True)
 
     logs.append(f"[{datetime.now():%H:%M:%S}] 위험분석 및 평가 보고서 생성 중...")
-    out = generate_risk_workbook(hosts, os_type)  # type: ignore[arg-type]
+    out = generate_risk_workbook(hosts, os_type, guidelines=guidelines or [])  # type: ignore[arg-type]
     files.append(out.name)
     logs.append(f"[{datetime.now():%H:%M:%S}]   - 완료: {out.name}")
 

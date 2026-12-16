@@ -164,6 +164,10 @@ def guide_os_type(target_os: str, code: str = "") -> str:
     os_l = (target_os or "").lower()
     if code_u.startswith("PC-"):
         return "PC"
+    if code_u.startswith("N-") or any(
+        x in os_l for x in ("network", "cisco", "juniper", "스위치", "라우터", "네트워크")
+    ):
+        return "Network"
     if code_u.startswith("D-") or any(x in os_l for x in ("dbms", "oracle", "mssql", "mysql", "postgres")):
         return "DBMS"
     if "windows" in os_l:
@@ -323,10 +327,18 @@ def infer_os_from_items(items: list[dict[str, Any]], fallback: str) -> str:
 
 def _guideline_lookup(guidelines: list[dict[str, Any]], os_type: str, code: str) -> dict[str, Any] | None:
     guide_os = guide_os_type(os_type, code)
+    code_l = (code or "").lower()
+    if not code_l:
+        return None
+    by_code = None
     for g in guidelines:
-        if g.get("os_type", "").lower() == guide_os.lower() and g.get("code", "").lower() == code.lower():
+        if str(g.get("code", "")).lower() != code_l:
+            continue
+        if by_code is None:
+            by_code = g
+        if str(g.get("os_type", "")).lower() == guide_os.lower():
             return g
-    return None
+    return by_code
 
 
 def _apply_dbms_metadata(report: ParsedReport, data: dict[str, Any], filename: str) -> None:
@@ -465,11 +477,13 @@ def convert_check_results(
         mitre = item.get("MitreAttack") or item.get("mitreAttack") or item.get("mitre_attack") or {}
         status_str = normalize_status(item.get("Status", item.get("status", 4)))
 
+        guide = _guideline_lookup(guidelines, target_os, code)
+        title = str((guide or {}).get("title") or "").strip() or description
         report.diagnostics.append(
             ParsedDiagnostic(
                 code=code,
                 category=linux_category(code),
-                title=description,
+                title=title,
                 status=status_str,
                 severity=linux_severity(code),
                 description=description,
@@ -566,16 +580,24 @@ def parse_json_report(
                             "ERROR": "Error",
                             "N/A": "N/A",
                         }[status]
+                code = str(item.get("code") or item.get("Code") or "")
+                guide = _guideline_lookup(guidelines, report.target_os, code)
+                title = str((guide or {}).get("title") or "").strip() or str(
+                    item.get("title") or item.get("Title") or item.get("description") or ""
+                )
+                remediation = str((guide or {}).get("remediation") or "").strip() or str(
+                    item.get("remediation") or item.get("Remediation") or ""
+                )
                 report.diagnostics.append(
                     ParsedDiagnostic(
-                        code=str(item.get("code") or item.get("Code") or ""),
+                        code=code,
                         category=str(item.get("category") or item.get("Category") or ""),
-                        title=str(item.get("title") or item.get("Title") or item.get("description") or ""),
+                        title=title,
                         status=status,
                         severity=str(item.get("severity") or item.get("Severity") or "Medium"),
                         description=str(item.get("description") or item.get("Description") or ""),
                         evidence=truncate_text(str(item.get("evidence") or item.get("Evidence") or ""), limit=8000),
-                        remediation=str(item.get("remediation") or item.get("Remediation") or ""),
+                        remediation=remediation,
                         processed_config=str(item.get("processed_config") or item.get("ProcessedConfig") or ""),
                         raw_config=str(item.get("raw_config") or item.get("RawConfig") or ""),
                         vulnerable_config=str(

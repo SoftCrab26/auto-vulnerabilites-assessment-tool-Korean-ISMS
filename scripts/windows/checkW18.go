@@ -30,171 +30,216 @@ type W18Input struct {
 func checkW18(ctx ScanContext) CheckResult {
 	const code = "W-18"
 	const description = "불필요한 서비스 제거"
-	input, errs := loadW18Input(ctx)
-	result := evalW18(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW18Input(ctx)
+	return newCheckResultBuilder(evalW18(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW18Input(ctx ScanContext) (W18Input, []string) {
+func loadW18Input(ctx ScanContext) (W18Input, bool, error) {
 	var input W18Input
-	var errs []string
+	var err error
+	hasData := false
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "Alerter"); ok {
 		input.ServiceAlerter = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceAlerter = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "wuauserv"); ok {
 		input.ServiceWuauserv = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceWuauserv = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "ClipSrv"); ok {
 		input.ServiceClipSrv = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceClipSrv = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "Browser"); ok {
 		input.ServiceBrowser = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceBrowser = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "CryptSvc"); ok {
 		input.ServiceCryptSvc = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceCryptSvc = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "Dhcp"); ok {
 		input.ServiceDhcp = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceDhcp = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "TrkWks"); ok {
 		input.ServiceTrkWks = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceTrkWks = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "TrkSrv"); ok {
 		input.ServiceTrkSrv = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceTrkSrv = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "Dnscache"); ok {
 		input.ServiceDnscache = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceDnscache = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "WerSvc"); ok {
 		input.ServiceWerSvc = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceWerSvc = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "hidserv"); ok {
 		input.ServiceHidserv = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceHidserv = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "ImapiService"); ok {
 		input.ServiceImapiService = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceImapiService = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "Irmon"); ok {
 		input.ServiceIrmon = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceIrmon = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "Messenger"); ok {
 		input.ServiceMessenger = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceMessenger = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "mnmsrvc"); ok {
 		input.ServiceMnmsrvc = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceMnmsrvc = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "WmdmPmSN"); ok {
 		input.ServiceWmdmPmSN = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceWmdmPmSN = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "Spooler"); ok {
 		input.ServiceSpooler = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceSpooler = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "RemoteRegistry"); ok {
 		input.ServiceRemoteRegistry = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceRemoteRegistry = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "SimpTcp"); ok {
 		input.ServiceSimpTcp = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceSimpTcp = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "SSDPSRV"); ok {
 		input.ServiceSSDPSRV = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceSSDPSRV = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "WZCSVC"); ok {
 		input.ServiceWZCSVC = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceWZCSVC = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "WlanSvc"); ok {
 		input.ServiceWlanSvc = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceWlanSvc = "NOT_INSTALLED"
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW18(input W18Input) CheckResult {
@@ -213,7 +258,7 @@ func evalW18(input W18Input) CheckResult {
 		"WZCSVC", input.ServiceWZCSVC, "WlanSvc", input.ServiceWlanSvc,
 	)
 	if len(active) == 0 {
-		return goodResult("가이드의 일반적 불필요 서비스 목록이 모두 중지되어 있습니다.", rawConfig)
+		return goodResult(rawConfig, rawConfig)
 	}
-	return interviewResult("구동 중인 서비스: "+strings.Join(active, ", ")+". 업무 필요성을 확인하고 불필요 시 중지해야 합니다.", rawConfig)
+	return interviewResult("activeServices="+strings.Join(active, "\n"), rawConfig)
 }

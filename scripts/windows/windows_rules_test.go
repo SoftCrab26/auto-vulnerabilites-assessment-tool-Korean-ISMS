@@ -183,6 +183,15 @@ func TestWindowsGuideCoverage(t *testing.T) {
 		if result.Status == StatusManual || result.Status == StatusError {
 			t.Fatalf("%s still has a stub/manual evaluator: %+v", code, result)
 		}
+		if strings.TrimSpace(result.ProcessedConfig) == "" {
+			t.Fatalf("%s has an empty ProcessedConfig", code)
+		}
+		if result.Status == StatusVulnerable && strings.TrimSpace(result.VulnerableConfig) == "" {
+			t.Fatalf("%s is vulnerable but has no concrete VulnerableConfig", code)
+		}
+		if result.Status != StatusVulnerable && result.VulnerableConfig != "" {
+			t.Fatalf("%s is not vulnerable but has VulnerableConfig=%q", code, result.VulnerableConfig)
+		}
 	}
 }
 
@@ -403,8 +412,8 @@ func TestResultConfigurationSemantics(t *testing.T) {
 	if guestResult.VulnerableConfig != guestLine {
 		t.Fatalf("W-02 VulnerableConfig = %q, want exact vulnerable line %q", guestResult.VulnerableConfig, guestLine)
 	}
-	if guestResult.ProcessedConfig != "기본 Guest 계정이 활성화되어 있습니다." {
-		t.Fatalf("W-02 ProcessedConfig is not the evidence summary: %q", guestResult.ProcessedConfig)
+	if guestResult.ProcessedConfig != guestLine {
+		t.Fatalf("W-02 ProcessedConfig = %q, want extracted Guest account line", guestResult.ProcessedConfig)
 	}
 
 	policyLine := "LockoutBadCount = 10"
@@ -440,9 +449,135 @@ func TestResultConfigurationSemantics(t *testing.T) {
 	}
 }
 
-func TestResultWithErrorsDeduplicatesSharedCollectionFailure(t *testing.T) {
-	result := resultWithErrors(goodResult("summary", "raw"), []string{"service collection failed", "service collection failed"})
-	if result.Status != StatusError || result.ErrMsg != "service collection failed" {
-		t.Fatalf("unexpected result: %+v", result)
+func TestW01ToW54ConfigurationLayers(t *testing.T) {
+	policy := "[System Access]\nLockoutBadCount = 10\nMinimumPasswordLength = 7\nMinimumPasswordAge = 0\nMaximumPasswordAge = 120\nPasswordHistorySize = 2\nPasswordComplexity = 0\nUnrelatedSetting = 99"
+
+	lockout := evalW04(W04Input{SecurityPolicy: policy})
+	if lockout.RawConfig != policy {
+		t.Fatalf("W-04 RawConfig must preserve the complete command output: %q", lockout.RawConfig)
+	}
+	if lockout.ProcessedConfig != "LockoutBadCount = 10" {
+		t.Fatalf("W-04 ProcessedConfig = %q", lockout.ProcessedConfig)
+	}
+	if lockout.VulnerableConfig != "LockoutBadCount = 10" {
+		t.Fatalf("W-04 VulnerableConfig = %q", lockout.VulnerableConfig)
+	}
+
+	password := evalW09(W09Input{SecurityPolicy: policy})
+	if strings.Contains(password.ProcessedConfig, "UnrelatedSetting") {
+		t.Fatalf("W-09 ProcessedConfig contains an unrelated raw setting: %q", password.ProcessedConfig)
+	}
+	for _, key := range []string{"MinimumPasswordLength", "MinimumPasswordAge", "MaximumPasswordAge", "PasswordHistorySize", "PasswordComplexity"} {
+		if !strings.Contains(password.ProcessedConfig, key) {
+			t.Fatalf("W-09 ProcessedConfig is missing %s: %q", key, password.ProcessedConfig)
+		}
+	}
+	if strings.Contains(password.VulnerableConfig, "UnrelatedSetting") {
+		t.Fatalf("W-09 VulnerableConfig contains an unrelated setting: %q", password.VulnerableConfig)
+	}
+
+	eventLogs := "System|maxSize: 20971520|retention: false\nSecurity|maxSize: 1024|retention: false\nApplication|maxSize: 20971520|retention: false"
+	eventResult := evalW42(W42Input{Os: "Windows Server 2025|10.0|26100", EventLogs: eventLogs})
+	if !strings.Contains(eventResult.RawConfig, eventLogs) || !strings.Contains(eventResult.ProcessedConfig, eventLogs) {
+		t.Fatalf("W-42 did not preserve and extract event log evidence: %+v", eventResult)
+	}
+	if eventResult.VulnerableConfig != "Security|maxSize: 1024|retention: false" {
+		t.Fatalf("W-42 VulnerableConfig = %q", eventResult.VulnerableConfig)
+	}
+
+	screenSaver := evalW47(W47Input{RegScreenSaveActive: "1", RegScreenSaveTimeOut: "900", RegScreenSaverIsSecure: "0"})
+	if screenSaver.ProcessedConfig != "ScreenSaveActive=1\nScreenSaveTimeOut=900\nScreenSaverIsSecure=0" {
+		t.Fatalf("W-47 ProcessedConfig = %q", screenSaver.ProcessedConfig)
+	}
+	if screenSaver.VulnerableConfig != "ScreenSaveTimeOut=900\nScreenSaverIsSecure=0" {
+		t.Fatalf("W-47 VulnerableConfig = %q", screenSaver.VulnerableConfig)
+	}
+
+	autoLogon := evalW52(W52Input{RegAutoAdminLogon: "1", RegDefaultPassword: "actual-password-value"})
+	if autoLogon.ProcessedConfig != "AutoAdminLogon=1\nDefaultPassword=actual-password-value" {
+		t.Fatalf("W-52 ProcessedConfig = %q", autoLogon.ProcessedConfig)
+	}
+	if autoLogon.VulnerableConfig != autoLogon.ProcessedConfig {
+		t.Fatalf("W-52 VulnerableConfig must contain the actual vulnerable values: %q", autoLogon.VulnerableConfig)
+	}
+}
+
+func TestW55ToW64ConfigurationLayers(t *testing.T) {
+	printer := evalW55(W55Input{RegAddPrinterDrivers: "0", Secpol: "AddPrinterDrivers = 0\nUnrelatedSetting = 1"})
+	if strings.Contains(printer.ProcessedConfig, "UnrelatedSetting") {
+		t.Fatalf("W-55 ProcessedConfig contains unrelated raw policy: %q", printer.ProcessedConfig)
+	}
+	if printer.VulnerableConfig != "Registry.AddPrinterDrivers=0\nPolicy.AddPrinterDrivers=0" {
+		t.Fatalf("W-55 VulnerableConfig = %q", printer.VulnerableConfig)
+	}
+
+	secureChannel := evalW60(W60Input{
+		DomainRole:           "True|3",
+		RegRequireSignOrSeal: "0",
+		RegSealSecureChannel: "1",
+		RegSignSecureChannel: "0",
+	})
+	if secureChannel.VulnerableConfig != "RequireSignOrSeal=0\nSignSecureChannel=0" {
+		t.Fatalf("W-60 VulnerableConfig = %q", secureChannel.VulnerableConfig)
+	}
+
+	volumes := evalW61(W61Input{Volumes: "C:|NTFS\nD:|FAT32"})
+	if volumes.RawConfig != "volumes=C:|NTFS\nD:|FAT32" || volumes.ProcessedConfig != volumes.RawConfig {
+		t.Fatalf("W-61 raw/processed evidence mismatch: %+v", volumes)
+	}
+	if volumes.VulnerableConfig != "D:|FAT32" {
+		t.Fatalf("W-61 VulnerableConfig = %q", volumes.VulnerableConfig)
+	}
+
+	firewall := evalW64(W64Input{Firewall: "Domain|True\nPrivate|False\nPublic|True"})
+	if firewall.ProcessedConfig != "firewall=Domain|True\nPrivate|False\nPublic|True" {
+		t.Fatalf("W-64 ProcessedConfig = %q", firewall.ProcessedConfig)
+	}
+	if firewall.VulnerableConfig != "Private|False" {
+		t.Fatalf("W-64 VulnerableConfig = %q", firewall.VulnerableConfig)
+	}
+}
+
+func TestErrorResultAndAppendError(t *testing.T) {
+	failed := errorResult("summary", "raw", "service collection failed")
+	if failed.Status != StatusError || failed.ErrMsg != "service collection failed" || failed.VulnerableConfig != "" {
+		t.Fatalf("complete collection failure must produce Error: %+v", failed)
+	}
+
+	err := appendError(nil, fmt.Errorf("service collection failed"))
+	err = appendError(err, fmt.Errorf("service collection failed"))
+	if err == nil || err.Error() != "service collection failed" {
+		t.Fatalf("duplicate collection errors must be collapsed: %v", err)
+	}
+	err = appendError(err, fmt.Errorf("secondary evidence failed"))
+	if err.Error() != "service collection failed\nsecondary evidence failed" {
+		t.Fatalf("independent collection errors must be preserved: %v", err)
+	}
+}
+
+func TestCheckResultBuilderHandlesCollectionErrors(t *testing.T) {
+	partial := newCheckResultBuilder(vulnerableResult("setting=0", "setting=0", "raw")).
+		withError(fmt.Errorf("secondary evidence failed"), true).
+		withCheck("W-99", "test").
+		build()
+	if partial.Status != StatusVulnerable || partial.VulnerableConfig != "setting=0" || partial.ErrMsg != "secondary evidence failed" {
+		t.Fatalf("partial failure must preserve the judgement: %+v", partial)
+	}
+
+	failed := newCheckResultBuilder(vulnerableResult("summary", "unsafe=value", "raw")).
+		withError(fmt.Errorf("all evidence failed"), false).
+		withCheck("W-99", "test").
+		build()
+	if failed.Status != StatusError || failed.VulnerableConfig != "" || failed.ErrMsg != "all evidence failed" {
+		t.Fatalf("complete failure must produce an error result: %+v", failed)
+	}
+	if failed.Code != "W-99" || failed.Description != "test" {
+		t.Fatalf("builder lost check metadata: %+v", failed)
+	}
+}
+
+func TestSanitizeFilename(t *testing.T) {
+	if got := sanitizeFilename("WIN SERVER:01"); got != "WIN_SERVER_01" {
+		t.Fatalf("sanitizeFilename() = %q", got)
 	}
 }

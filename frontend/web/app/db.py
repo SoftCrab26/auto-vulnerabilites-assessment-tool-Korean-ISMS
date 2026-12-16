@@ -38,6 +38,7 @@ def _ensure_sqlite_columns() -> None:
     """Add columns introduced after initial create_all (SQLite has no ALTER IF NOT EXISTS)."""
     needed = {
         "diagnostic_items": ("raw_config", "vulnerable_config"),
+        "guidelines": ("threat_code",),
     }
     with engine.begin() as conn:
         for table, columns in needed.items():

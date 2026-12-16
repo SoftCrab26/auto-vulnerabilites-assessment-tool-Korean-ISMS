@@ -18,7 +18,6 @@ func checkU57(ctx ScanContext) CheckResult {
 	result := evalU57(input)
 	result.Code = "U-57"
 	result.Description = "root 계정을 FTP 로그인 거부 목록에 등록해야 합니다."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

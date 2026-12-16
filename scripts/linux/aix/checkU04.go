@@ -22,7 +22,6 @@ func checkU04(ctx ScanContext) CheckResult {
 	result := evalU04(input)
 	result.Code = "U-04"
 	result.Description = "AIX password files must be root-owned and restrict modification or disclosure."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1003"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

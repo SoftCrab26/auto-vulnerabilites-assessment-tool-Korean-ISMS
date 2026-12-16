@@ -12,18 +12,12 @@ type U13Input struct {
 func checkU13(ctx ScanContext) CheckResult {
 	const code = "U-13"
 	const description = "Safe password encryption algorithm (SHA-2 or stronger) should be used."
-	mitreAttack := MitreAttack{
-		Tactic:      "Credential Access",
-		Techniques:  []string{"T1110"},
-		Mitigations: []string{"M1027"},
-	}
 
 	input, errs := loadU13Input()
 
 	result := evalU13(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

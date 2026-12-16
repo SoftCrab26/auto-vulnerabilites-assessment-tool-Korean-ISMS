@@ -11,18 +11,12 @@ type U61Input struct {
 func checkU61(ctx ScanContext) CheckResult {
 	const code = "U-61"
 	const description = "SNMP should have proper access control configured."
-	mitreAttack := MitreAttack{
-		Tactic:      "Discovery",
-		Techniques:  []string{"T1082"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU61Input()
 
 	result := evalU61(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

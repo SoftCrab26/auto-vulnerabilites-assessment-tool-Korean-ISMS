@@ -9,14 +9,14 @@ type W03Input struct {
 func checkW03(ctx ScanContext) CheckResult {
 	const code = "W-03"
 	const description = "불필요한 계정 제거"
-	input, errs := loadW03Input()
-	result := evalW03(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW03Input()
+	return newCheckResultBuilder(evalW03(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW03Input() (W03Input, []string) {
+func loadW03Input() (W03Input, bool, error) {
 	const script = `
 $ErrorActionPreference = 'Stop'
 if (Get-Command Get-LocalUser -ErrorAction SilentlyContinue) {
@@ -29,16 +29,16 @@ if (Get-Command Get-LocalUser -ErrorAction SilentlyContinue) {
 
 	accounts, err := runPowerShell(script)
 	if err != nil {
-		return W03Input{}, []string{err.Error()}
+		return W03Input{}, false, err
 	}
-	return W03Input{Accounts: accounts}, nil
+	return W03Input{Accounts: accounts}, true, nil
 }
 
 func evalW03(input W03Input) CheckResult {
 	accounts := strings.TrimSpace(input.Accounts)
 	if accounts == "" || strings.HasPrefix(accounts, "ERROR:") {
-		return interviewResult("로컬 계정 목록을 수집할 수 없습니다. 수집 권한과 실행 환경을 확인해야 합니다.", input.Accounts)
+		return interviewResult("LocalAccounts=<unavailable>", input.Accounts)
 	}
 
-	return interviewResult("로컬 계정 목록을 수집했습니다. 업무 계정 목록과 대조하여 불필요 계정을 확인해야 합니다.", input.Accounts)
+	return interviewResult(accounts, input.Accounts)
 }

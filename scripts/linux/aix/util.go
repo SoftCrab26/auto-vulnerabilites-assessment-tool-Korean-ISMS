@@ -166,13 +166,12 @@ func resultWithErrors(result CheckResult, errs []string) CheckResult {
 	return result
 }
 
-func errorResult(code, description string, mitre MitreAttack, errs []string) CheckResult {
+func errorResult(code, description string, errs []string) CheckResult {
 	return CheckResult{
 		Code:        code,
 		Description: description,
 		Status:      StatusError,
 		ErrMsg:      strings.Join(errs, "\n"),
-		MitreAttack: mitre,
 	}
 }
 

@@ -14,11 +14,6 @@ func checkU06(ctx ScanContext) CheckResult {
 	result := evalU06(input)
 	result.Code = "U-06"
 	result.Description = "Use of su must be restricted through PAM to an administrative group."
-	result.MitreAttack = MitreAttack{
-		Tactic:      "Privilege Escalation",
-		Techniques:  []string{"T1548.003"},
-		Mitigations: []string{"M1026"},
-	}
 	return resultWithErrors(result, errs)
 }
 

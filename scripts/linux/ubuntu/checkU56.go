@@ -11,18 +11,12 @@ type U56Input struct {
 func checkU56(ctx ScanContext) CheckResult {
 	const code = "U-56"
 	const description = "FTP access control should be configured (e.g. tcp_wrappers or vsftpd config)."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU56Input()
 
 	result := evalU56(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

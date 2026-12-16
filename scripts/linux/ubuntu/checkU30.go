@@ -12,18 +12,12 @@ type U30Input struct {
 func checkU30(ctx ScanContext) CheckResult {
 	const code = "U-30"
 	const description = "UMASK should be set to 022 or greater (more restrictive)."
-	mitreAttack := MitreAttack{
-		Tactic:      "Defense Evasion",
-		Techniques:  []string{"T1222"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU30Input()
 
 	result := evalU30(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

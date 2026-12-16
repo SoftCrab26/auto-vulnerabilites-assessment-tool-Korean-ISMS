@@ -7,31 +7,33 @@ type W35Input struct {
 func checkW35(ctx ScanContext) CheckResult {
 	const code = "W-35"
 	const description = "불필요한 ODBC/OLE-DB 데이터 소스와 드라이브 제거"
-	input, errs := loadW35Input(ctx)
-	result := evalW35(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW35Input(ctx)
+	return newCheckResultBuilder(evalW35(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW35Input(ctx ScanContext) (W35Input, []string) {
+func loadW35Input(ctx ScanContext) (W35Input, bool, error) {
 	var input W35Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'
 Get-ItemProperty 'HKLM:\SOFTWARE\ODBC\ODBC.INI\ODBC Data Sources' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty PSObject | Select-Object -ExpandProperty Properties | Where-Object { $_.Name -notmatch '^PS' } | ForEach-Object { $_.Name + '|' + $_.Value }
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.OdbcDSN = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW35(input W35Input) CheckResult {
 	rawConfig := buildRawConfig("odbcDSN", input.OdbcDSN)
 	if len(nonEmptyLines(input.OdbcDSN)) == 0 {
-		return goodResult("시스템 DSN이 수집되지 않았습니다.", rawConfig)
+		return goodResult("odbcDSN=<empty>", rawConfig)
 	}
-	return interviewResult("시스템 DSN 목록을 수집했습니다. 실제 사용하는 데이터 소스인지 확인해야 합니다.", rawConfig)
+	return interviewResult(input.OdbcDSN, rawConfig)
 }

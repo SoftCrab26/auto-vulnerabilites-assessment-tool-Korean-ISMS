@@ -16,7 +16,6 @@ func checkU59(ctx ScanContext) CheckResult {
 	result := evalU59(input)
 	result.Code = "U-59"
 	result.Description = "Active SNMP should use authenticated SNMPv3."
-	result.MitreAttack = MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

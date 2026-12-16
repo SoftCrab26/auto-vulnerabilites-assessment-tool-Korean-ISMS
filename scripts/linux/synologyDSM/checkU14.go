@@ -27,7 +27,6 @@ func checkU14(ScanContext) CheckResult {
 	result := evalU14(input)
 	result.Code = "U-14"
 	result.Description = "PATH must not contain the current directory."
-	result.MitreAttack = MitreAttack{Tactic: "Execution", Techniques: []string{"T1059"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

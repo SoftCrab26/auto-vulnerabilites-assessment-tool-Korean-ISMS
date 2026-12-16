@@ -20,7 +20,6 @@ func checkU50(ctx ScanContext) CheckResult {
 	result := evalU50(input)
 	result.Code = "U-50"
 	result.Description = "DNS Zone Transfer를 허가된 호스트에만 허용해야 합니다."
-	result.MitreAttack = MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

@@ -12,18 +12,12 @@ type U09Input struct {
 func checkU09(ctx ScanContext) CheckResult {
 	const code = "U-09"
 	const description = "No unnecessary groups should exist that are not used by any account."
-	mitreAttack := MitreAttack{
-		Tactic:      "Defense Evasion",
-		Techniques:  []string{"T1036"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU09Input()
 
 	result := evalU09(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

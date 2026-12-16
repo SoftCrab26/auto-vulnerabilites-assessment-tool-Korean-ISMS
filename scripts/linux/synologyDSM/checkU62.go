@@ -14,7 +14,6 @@ func checkU62(ctx ScanContext) CheckResult {
 	result := evalU62(input)
 	result.Code = "U-62"
 	result.Description = "Login, SSH, and DSM access should display an authorized-use warning banner."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

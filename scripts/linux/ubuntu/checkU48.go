@@ -11,18 +11,12 @@ type U48Input struct {
 func checkU48(ctx ScanContext) CheckResult {
 	const code = "U-48"
 	const description = "expn, vrfy 명령어를 제한해야 합니다."
-	mitreAttack := MitreAttack{
-		Tactic:      "Discovery",
-		Techniques:  []string{"T1082"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU48Input()
 
 	result := evalU48(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

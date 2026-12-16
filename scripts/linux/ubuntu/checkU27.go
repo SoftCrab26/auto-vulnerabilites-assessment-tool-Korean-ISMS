@@ -12,18 +12,12 @@ type U27Input struct {
 func checkU27(ctx ScanContext) CheckResult {
 	const code = "U-27"
 	const description = "rhosts and hosts.equiv files should be properly configured or not used."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU27Input()
 
 	result := evalU27(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

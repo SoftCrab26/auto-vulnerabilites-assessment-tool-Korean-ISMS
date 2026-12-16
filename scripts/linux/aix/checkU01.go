@@ -13,7 +13,6 @@ func checkU01(ctx ScanContext) CheckResult {
 	result := evalU01(input)
 	result.Code = "U-01"
 	result.Description = "Direct remote root login must be disabled."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078.002", "T1133"}, Mitigations: []string{"M1042"}}
 	return resultWithErrors(result, errs)
 }
 

@@ -8,10 +8,9 @@ type U41Input struct {
 func checkU41(ctx ScanContext) CheckResult {
 	const code = "U-41"
 	const description = "The operational need for active automount services should be reviewed."
-	mitre := MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	input, errs := loadU41Input(ctx)
 	result := evalU41(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	return resultWithErrors(result, errs)
 }
 

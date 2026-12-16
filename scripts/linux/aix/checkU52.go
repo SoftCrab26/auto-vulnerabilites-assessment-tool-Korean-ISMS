@@ -9,7 +9,6 @@ func checkU52(ctx ScanContext) CheckResult {
 	result := evalU52(input)
 	result.Code = "U-52"
 	result.Description = "Telnet service should be disabled."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

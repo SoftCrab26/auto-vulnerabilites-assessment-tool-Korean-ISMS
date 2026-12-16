@@ -11,7 +11,6 @@ func checkU58(ctx ScanContext) CheckResult {
 	result := evalU58(input)
 	result.Code = "U-58"
 	result.Description = "SNMP service should be disabled when it is not required."
-	result.MitreAttack = MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

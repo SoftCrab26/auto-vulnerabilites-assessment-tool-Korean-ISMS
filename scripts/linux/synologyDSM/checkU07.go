@@ -15,11 +15,6 @@ func checkU07(ctx ScanContext) CheckResult {
 	result := evalU07(input)
 	result.Code = "U-07"
 	result.Description = "Unnecessary or sample accounts must be removed or disabled."
-	result.MitreAttack = MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1026"},
-	}
 	return resultWithErrors(result, errs)
 }
 

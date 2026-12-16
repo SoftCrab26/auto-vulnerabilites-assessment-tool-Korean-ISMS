@@ -181,6 +181,7 @@ th { color: var(--muted); font-weight: 600; }
   padding: 8px 10px;
   border-radius: 4px;
 }
+.list-select a small { color: var(--muted); display: block; font-size: 11px; }
 .list-select a:hover, .list-select a.active {
   background: #303030;
   text-decoration: none;

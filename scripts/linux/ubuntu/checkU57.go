@@ -11,18 +11,12 @@ type U57Input struct {
 func checkU57(ctx ScanContext) CheckResult {
 	const code = "U-57"
 	const description = "root account should be blocked from FTP login (ftpusers file)."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU57Input()
 
 	result := evalU57(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

@@ -14,7 +14,6 @@ func checkU66(ctx ScanContext) CheckResult {
 	result := evalU66(input)
 	result.Code = "U-66"
 	result.Description = "DSM logging facilities and destinations should satisfy the security logging policy."
-	result.MitreAttack = MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1562"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

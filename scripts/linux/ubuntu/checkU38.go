@@ -12,18 +12,12 @@ type U38Input struct {
 func checkU38(ctx ScanContext) CheckResult {
 	const code = "U-38"
 	const description = "DoS-vulnerable services (echo, discard, daytime, chargen) should be disabled."
-	mitreAttack := MitreAttack{
-		Tactic:      "Impact",
-		Techniques:  []string{"T1499"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU38Input(ctx)
 
 	result := evalU38(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

@@ -11,7 +11,6 @@ func checkU06(ctx ScanContext) CheckResult {
 	result := evalU06(input)
 	result.Code = "U-06"
 	result.Description = "Use of su to root must be restricted through AIX sugroups."
-	result.MitreAttack = MitreAttack{Tactic: "Privilege Escalation", Techniques: []string{"T1548"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

@@ -7,18 +7,12 @@ type U39Input struct {
 func checkU39(ctx ScanContext) CheckResult {
 	const code = "U-39"
 	const description = "Unnecessary NFS services should be disabled."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU39Input(ctx)
 
 	result := evalU39(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

@@ -11,18 +11,12 @@ type U15Input struct {
 func checkU15(ctx ScanContext) CheckResult {
 	const code = "U-15"
 	const description = "No files or directories should exist without an owner (orphaned files)."
-	mitreAttack := MitreAttack{
-		Tactic:      "Credential Access",
-		Techniques:  []string{"T1003"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU15Input()
 
 	result := evalU15(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

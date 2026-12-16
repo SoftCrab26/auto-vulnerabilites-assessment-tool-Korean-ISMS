@@ -13,7 +13,6 @@ func checkU53(ctx ScanContext) CheckResult {
 	result := evalU53(input)
 	result.Code = "U-53"
 	result.Description = "Configure an FTP banner that does not expose system information."
-	result.MitreAttack = MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

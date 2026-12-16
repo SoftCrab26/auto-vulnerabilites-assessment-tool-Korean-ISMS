@@ -13,10 +13,9 @@ type U30Input struct {
 func checkU30(ctx ScanContext) CheckResult {
 	const code = "U-30"
 	const description = "The default AIX umask and /etc/profile umask should be 022 or more restrictive."
-	mitre := MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1222"}, Mitigations: []string{"M1022"}}
 	input, errs := loadU30Input()
 	result := evalU30(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	return resultWithErrors(result, errs)
 }
 

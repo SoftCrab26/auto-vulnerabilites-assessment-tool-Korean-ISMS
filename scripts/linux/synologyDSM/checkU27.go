@@ -18,7 +18,6 @@ func checkU27(ScanContext) CheckResult {
 	result := evalU27(input)
 	result.Code = "U-27"
 	result.Description = "hosts.equiv and user .rhosts trust files must be absent or securely configured."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

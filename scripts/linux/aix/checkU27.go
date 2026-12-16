@@ -15,7 +15,6 @@ func checkU27(ctx ScanContext) CheckResult {
 	result := evalU27(loadU27Input())
 	result.Code = "U-27"
 	result.Description = "Trust files must not contain wildcard trust and, if present, must be root-owned with permissions no broader than 0600."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	return result
 }
 

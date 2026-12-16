@@ -19,7 +19,6 @@ func checkU17(ctx ScanContext) CheckResult {
 	result := evalU17(loadU17Input())
 	result.Code = "U-17"
 	result.Description = "AIX startup files must be owned by root and not writable by group or other users."
-	result.MitreAttack = MitreAttack{Tactic: "Persistence", Techniques: []string{"T1037"}, Mitigations: []string{"M1022"}}
 	return result
 }
 

@@ -11,18 +11,12 @@ type U42Input struct {
 func checkU42(ctx ScanContext) CheckResult {
 	const code = "U-42"
 	const description = "Unnecessary RPC services should be disabled."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU42Input(ctx)
 
 	result := evalU42(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

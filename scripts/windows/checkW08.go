@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strconv"
 	"strings"
 )
 
@@ -12,14 +11,14 @@ type W08Input struct {
 func checkW08(ctx ScanContext) CheckResult {
 	const code = "W-08"
 	const description = "계정 잠금 기간 설정"
-	input, errs := loadW08Input()
-	result := evalW08(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW08Input()
+	return newCheckResultBuilder(evalW08(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW08Input() (W08Input, []string) {
+func loadW08Input() (W08Input, bool, error) {
 	const script = `
 $ErrorActionPreference = 'Stop'
 $path = Join-Path $env:TEMP ('secuwow-w08-' + [guid]::NewGuid().ToString() + '.inf')
@@ -32,22 +31,24 @@ try {
 `
 	policy, err := runPowerShell(script)
 	if err != nil {
-		return W08Input{}, []string{err.Error()}
+		return W08Input{}, false, err
 	}
-	return W08Input{SecurityPolicy: policy}, nil
+	return W08Input{SecurityPolicy: policy}, true, nil
 }
 
 func evalW08(input W08Input) CheckResult {
 	policy := input.SecurityPolicy
 	if policyValue(policy, "LockoutBadCount") == "0" {
-		return vulnerableResult("계정 잠금 임계값=0, 계정 잠금이 비활성화되어 있습니다.", configLine(policy, "LockoutBadCount"), policy)
+		processed := configLine(policy, "LockoutBadCount")
+		return vulnerableResult(processed, processed, policy)
 	}
 	if policyUnavailable(policy) || policyValue(policy, "LockoutDuration") == "" || policyValue(policy, "ResetLockoutCount") == "" {
-		return interviewResult("계정 잠금 기간 정책을 수집할 수 없습니다.", policy)
+		return interviewResult("LockoutDuration="+policyValue(policy, "LockoutDuration")+"\nResetLockoutCount="+policyValue(policy, "ResetLockoutCount"), policy)
 	}
 	duration, reset := intValue(policyValue(policy, "LockoutDuration"), -1), intValue(policyValue(policy, "ResetLockoutCount"), -1)
+	processed := configLine(policy, "LockoutDuration") + "\n" + configLine(policy, "ResetLockoutCount")
 	if duration >= 60 && reset >= 60 {
-		return goodResult("계정 잠금 기간="+strconv.Itoa(duration)+", 재설정 기간="+strconv.Itoa(reset), policy)
+		return goodResult(processed, policy)
 	}
 	var vulnerableLines []string
 	if duration < 60 {
@@ -56,5 +57,5 @@ func evalW08(input W08Input) CheckResult {
 	if reset < 60 {
 		vulnerableLines = append(vulnerableLines, configLine(policy, "ResetLockoutCount"))
 	}
-	return vulnerableResult("계정 잠금 기간="+strconv.Itoa(duration)+", 재설정 기간="+strconv.Itoa(reset), strings.Join(vulnerableLines, "\n"), policy)
+	return vulnerableResult(processed, strings.Join(vulnerableLines, "\n"), policy)
 }

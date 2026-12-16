@@ -14,7 +14,6 @@ func checkU08(ctx ScanContext) CheckResult {
 	result := evalU08(input)
 	result.Code = "U-08"
 	result.Description = "Membership of the AIX system administration group must be authorized."
-	result.MitreAttack = MitreAttack{Tactic: "Privilege Escalation", Techniques: []string{"T1098", "T1548"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

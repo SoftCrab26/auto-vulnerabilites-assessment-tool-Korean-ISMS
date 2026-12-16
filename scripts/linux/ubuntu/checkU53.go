@@ -11,18 +11,12 @@ type U53Input struct {
 func checkU53(ctx ScanContext) CheckResult {
 	const code = "U-53"
 	const description = "FTP banner should not expose unnecessary information."
-	mitreAttack := MitreAttack{
-		Tactic:      "Discovery",
-		Techniques:  []string{"T1082"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU53Input()
 
 	result := evalU53(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

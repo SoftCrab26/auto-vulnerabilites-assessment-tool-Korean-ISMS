@@ -19,7 +19,6 @@ func checkU47(ctx ScanContext) CheckResult {
 	result := evalU47(input)
 	result.Code = "U-47"
 	result.Description = "스팸 메일 릴레이를 제한해야 합니다."
-	result.MitreAttack = MitreAttack{Tactic: "Impact", Techniques: []string{"T1566"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

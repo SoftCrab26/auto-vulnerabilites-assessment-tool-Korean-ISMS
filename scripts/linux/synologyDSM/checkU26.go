@@ -16,7 +16,6 @@ func checkU26(ScanContext) CheckResult {
 	result := evalU26(input)
 	result.Code = "U-26"
 	result.Description = "Regular files must not exist directly under /dev."
-	result.MitreAttack = MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1036"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

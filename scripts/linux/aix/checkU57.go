@@ -13,7 +13,6 @@ func checkU57(ctx ScanContext) CheckResult {
 	result := evalU57(input)
 	result.Code = "U-57"
 	result.Description = "Block root from FTP login in /etc/ftpusers."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

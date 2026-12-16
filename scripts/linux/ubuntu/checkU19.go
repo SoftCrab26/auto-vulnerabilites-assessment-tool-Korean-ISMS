@@ -13,18 +13,12 @@ type U19Input struct {
 func checkU19(ctx ScanContext) CheckResult {
 	const code = "U-19"
 	const description = "/etc/hosts should be owned by root with permission 644 or less."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU19Input()
 
 	result := evalU19(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

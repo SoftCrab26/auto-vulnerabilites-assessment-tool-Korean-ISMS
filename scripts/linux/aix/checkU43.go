@@ -8,10 +8,9 @@ type U43Input struct {
 func checkU43(ctx ScanContext) CheckResult {
 	const code = "U-43"
 	const description = "NIS services should be disabled."
-	mitre := MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	input, errs := loadU43Input(ctx)
 	result := evalU43(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	return resultWithErrors(result, errs)
 }
 

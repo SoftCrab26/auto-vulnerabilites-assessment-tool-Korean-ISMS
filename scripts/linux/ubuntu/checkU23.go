@@ -9,18 +9,12 @@ type U23Input struct{}
 func checkU23(ctx ScanContext) CheckResult {
 	const code = "U-23"
 	const description = "Major executables should not have SUID or SGID bit set unnecessarily."
-	mitreAttack := MitreAttack{
-		Tactic:      "Privilege Escalation",
-		Techniques:  []string{"T1548.001"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU23Input()
 
 	result := evalU23(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

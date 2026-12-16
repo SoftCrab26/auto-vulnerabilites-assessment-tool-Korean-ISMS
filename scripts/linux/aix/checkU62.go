@@ -12,11 +12,10 @@ type U62Input struct {
 func checkU62(ctx ScanContext) CheckResult {
 	const code = "U-62"
 	const description = "A warning banner should be configured for local and remote login."
-	mitre := MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1022"}}
 
 	input, errs := loadU62Input()
 	result := evalU62(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	return resultWithErrors(result, errs)
 }
 

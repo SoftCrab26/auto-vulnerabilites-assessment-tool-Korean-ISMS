@@ -9,7 +9,6 @@ func checkU22(ScanContext) CheckResult {
 	result := evalU22(input)
 	result.Code = "U-22"
 	result.Description = "/etc/services must be root-owned with mode 0644 or more restrictive."
-	result.MitreAttack = MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

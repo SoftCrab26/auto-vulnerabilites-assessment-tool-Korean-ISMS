@@ -13,18 +13,12 @@ type U31Input struct {
 func checkU31(ctx ScanContext) CheckResult {
 	const code = "U-31"
 	const description = "Home directories should be owned by the corresponding user and not writable by others."
-	mitreAttack := MitreAttack{
-		Tactic:      "Credential Access",
-		Techniques:  []string{"T1552"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU31Input()
 
 	result := evalU31(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

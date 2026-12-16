@@ -14,7 +14,6 @@ func checkU10(ctx ScanContext) CheckResult {
 	result := evalU10(input)
 	result.Code = "U-10"
 	result.Description = "Each AIX account must have a unique UID."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

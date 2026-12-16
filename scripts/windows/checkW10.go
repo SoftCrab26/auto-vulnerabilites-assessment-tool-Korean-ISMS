@@ -7,14 +7,14 @@ type W10Input struct{ RegistryEvidence string }
 func checkW10(ctx ScanContext) CheckResult {
 	const code = "W-10"
 	const description = "마지막 사용자 이름 표시 안 함"
-	input, errs := loadW10Input()
-	result := evalW10(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW10Input()
+	return newCheckResultBuilder(evalW10(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW10Input() (W10Input, []string) {
+func loadW10Input() (W10Input, bool, error) {
 	const script = `
 $ErrorActionPreference = 'Stop'
 $path='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; $name='DontDisplayLastUserName'
@@ -23,18 +23,19 @@ else { $item=Get-ItemProperty -LiteralPath $path -ErrorAction Stop; $p=$item.PSO
 `
 	output, err := runPowerShell(script)
 	if err != nil {
-		return W10Input{}, []string{err.Error()}
+		return W10Input{}, false, err
 	}
-	return W10Input{RegistryEvidence: output}, nil
+	return W10Input{RegistryEvidence: output}, true, nil
 }
 
 func evalW10(input W10Input) CheckResult {
 	value := strings.TrimSpace(strings.TrimPrefix(input.RegistryEvidence, "DontDisplayLastUserName="))
+	processed := "DontDisplayLastUserName=" + value
 	if value == "__MISSING__" || value == "__EMPTY__" || value == "" {
-		return interviewResult("마지막 사용자 이름 표시 정책의 유효 값을 확인할 수 없습니다.", input.RegistryEvidence)
+		return interviewResult(processed, input.RegistryEvidence)
 	}
 	if value == "1" {
-		return goodResult("DontDisplayLastUserName=1, 마지막 사용자 이름 표시 안 함이 사용입니다.", input.RegistryEvidence)
+		return goodResult(processed, input.RegistryEvidence)
 	}
-	return vulnerableResult("DontDisplayLastUserName="+value, input.RegistryEvidence, input.RegistryEvidence)
+	return vulnerableResult(processed, input.RegistryEvidence, input.RegistryEvidence)
 }

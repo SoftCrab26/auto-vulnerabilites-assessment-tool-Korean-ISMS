@@ -19,7 +19,6 @@ func checkU63(ctx ScanContext) CheckResult {
 	result := evalU63(input)
 	result.Code = "U-63"
 	result.Description = "DSM sudoers should be root-owned with mode 0440, 0640, or stricter."
-	result.MitreAttack = MitreAttack{Tactic: "Privilege Escalation", Techniques: []string{"T1548.003"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

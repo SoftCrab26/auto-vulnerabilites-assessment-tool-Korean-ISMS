@@ -13,14 +13,14 @@ type W06Input struct {
 func checkW06(ctx ScanContext) CheckResult {
 	const code = "W-06"
 	const description = "관리자 그룹에 최소한의 사용자 포함"
-	input, errs := loadW06Input()
-	result := evalW06(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW06Input()
+	return newCheckResultBuilder(evalW06(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW06Input() (W06Input, []string) {
+func loadW06Input() (W06Input, bool, error) {
 	const administratorsScript = `
 $ErrorActionPreference = 'Stop'
 if (Get-Command Get-LocalGroupMember -ErrorAction SilentlyContinue) {
@@ -44,28 +44,31 @@ if (Get-Command Get-LocalUser -ErrorAction SilentlyContinue) {
 `
 
 	var input W06Input
-	var errs []string
-	if output, err := runPowerShell(administratorsScript); err != nil {
-		errs = append(errs, err.Error())
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(administratorsScript); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.Administrators = output
+		hasData = true
 	}
-	if output, err := runPowerShell(accountsScript); err != nil {
-		errs = append(errs, err.Error())
+	if output, commandErr := runPowerShell(accountsScript); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.Accounts = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW06(input W06Input) CheckResult {
 	raw := "administrators:\n" + input.Administrators + "\naccounts:\n" + input.Accounts
 	members := nonEmptyLines(input.Administrators)
 	if len(members) == 1 {
-		return goodResult("Administrators 그룹 구성원 수=1", raw)
+		return goodResult("AdministratorMembers:\n"+strings.Join(members, "\n"), raw)
 	}
 	if len(members) == 0 {
-		return interviewResult("Administrators 그룹 구성원을 수집할 수 없습니다.", raw)
+		return interviewResult("AdministratorMembers=<unavailable>", raw)
 	}
 	enabledMembers, unresolvedMembers := 0, 0
 	for _, member := range members {
@@ -93,7 +96,9 @@ func evalW06(input W06Input) CheckResult {
 		}
 	}
 	if enabledMembers <= 1 && unresolvedMembers == 0 {
-		return goodResult("Administrators 그룹에 활성화된 계정이 "+strconv.Itoa(enabledMembers)+"개이며, 추가 구성원은 비활성화 상태입니다.", raw)
+		processed := "AdministratorMembers:\n" + strings.Join(members, "\n") + "\nEnabledMembers=" + strconv.Itoa(enabledMembers) + "\nUnresolvedMembers=" + strconv.Itoa(unresolvedMembers)
+		return goodResult(processed, raw)
 	}
-	return interviewResult("Administrators 그룹 구성원 수="+strconv.Itoa(len(members))+"입니다. 불필요한 관리자 계정을 확인해야 합니다.", raw)
+	processed := "AdministratorMembers:\n" + strings.Join(members, "\n") + "\nEnabledMembers=" + strconv.Itoa(enabledMembers) + "\nUnresolvedMembers=" + strconv.Itoa(unresolvedMembers)
+	return interviewResult(processed, raw)
 }

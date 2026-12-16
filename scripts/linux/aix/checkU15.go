@@ -17,7 +17,6 @@ func checkU15(ctx ScanContext) CheckResult {
 	result := evalU15(loadU15Input())
 	result.Code = "U-15"
 	result.Description = "Files and directories without a valid owner must be reviewed and removed or reassigned."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1003"}, Mitigations: []string{"M1026"}}
 	return result
 }
 

@@ -17,7 +17,6 @@ func checkU60(ctx ScanContext) CheckResult {
 	result := evalU60(input)
 	result.Code = "U-60"
 	result.Description = "SNMP community strings should not use default or weak values."
-	result.MitreAttack = MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

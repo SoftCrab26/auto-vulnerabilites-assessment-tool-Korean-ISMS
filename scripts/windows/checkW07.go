@@ -10,14 +10,14 @@ type W07Input struct {
 func checkW07(ctx ScanContext) CheckResult {
 	const code = "W-07"
 	const description = "Everyone 사용 권한을 익명 사용자에게 적용"
-	input, errs := loadW07Input()
-	result := evalW07(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW07Input()
+	return newCheckResultBuilder(evalW07(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW07Input() (W07Input, []string) {
+func loadW07Input() (W07Input, bool, error) {
 	const policyScript = `
 $ErrorActionPreference = 'Stop'
 $path = Join-Path $env:TEMP ('secuwow-w07-' + [guid]::NewGuid().ToString() + '.inf')
@@ -44,30 +44,32 @@ if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) {
 `
 
 	var input W07Input
-	var errs []string
-	if output, err := runPowerShell(policyScript); err != nil {
-		errs = append(errs, err.Error())
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(policyScript); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.SecurityPolicy = output
+		hasData = true
 	}
-	if output, err := runPowerShell(registryScript); err != nil {
-		errs = append(errs, err.Error())
+	if output, commandErr := runPowerShell(registryScript); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.RegistryEvidence = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW07(input W07Input) CheckResult {
 	raw := "securityPolicy:\n" + input.SecurityPolicy + "\nregistry:\n" + input.RegistryEvidence
 	value := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(input.RegistryEvidence), "EveryoneIncludesAnonymous="))
-	vulnerableConfig := input.RegistryEvidence
 	if registryMissing(value) {
 		value = policyValue(input.SecurityPolicy, "EveryoneIncludesAnonymous")
-		vulnerableConfig = configLine(input.SecurityPolicy, "EveryoneIncludesAnonymous")
 	}
+	processed := "EveryoneIncludesAnonymous=" + value
 	if value == "" || value == "0" {
-		return goodResult("EveryoneIncludesAnonymous="+value+", 익명 적용이 사용 안 함(기본값 포함)입니다.", raw)
+		return goodResult(processed, raw)
 	}
-	return vulnerableResult("EveryoneIncludesAnonymous="+value, vulnerableConfig, raw)
+	return vulnerableResult(processed, processed, raw)
 }

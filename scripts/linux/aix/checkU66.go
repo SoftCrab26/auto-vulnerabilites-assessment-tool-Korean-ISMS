@@ -13,11 +13,10 @@ type U66Input struct {
 func checkU66(ctx ScanContext) CheckResult {
 	const code = "U-66"
 	const description = "AIX syslog should route the required system facilities."
-	mitre := MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1562"}, Mitigations: []string{"M1022"}}
 
 	input, errs := loadU66Input()
 	result := evalU66(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	return resultWithErrors(result, errs)
 }
 

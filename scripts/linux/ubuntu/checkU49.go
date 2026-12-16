@@ -7,18 +7,12 @@ type U49Input struct {
 func checkU49(ctx ScanContext) CheckResult {
 	const code = "U-49"
 	const description = "DNS 보안 버전 패치를 주기적으로 적용해야 합니다."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1051"},
-	}
 
 	input, errs := loadU49Input(ctx)
 
 	result := evalU49(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

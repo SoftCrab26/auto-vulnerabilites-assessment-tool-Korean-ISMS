@@ -18,7 +18,6 @@ func checkU64(ctx ScanContext) CheckResult {
 	result := evalU64(input)
 	result.Code = "U-64"
 	result.Description = "DSM security updates and vendor-recommended patches should be current."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1190"}, Mitigations: []string{"M1051"}}
 	return resultWithErrors(result, errs)
 }
 

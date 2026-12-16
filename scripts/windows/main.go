@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +16,13 @@ func main() {
 	flag.Parse()
 
 	outputDir := executableDirectory()
-	logPath := filepath.Join(outputDir, "stdout.log")
+	hostname, err := os.Hostname()
+	if err != nil {
+		hostname = "unknown_host"
+	}
+	baseName := fmt.Sprintf("%s_%s", sanitizeFilename(hostname), sanitizeFilename(localIPv4()))
+
+	logPath := filepath.Join(outputDir, baseName+".stdout.log")
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[WARN] 로그 파일을 열 수 없습니다: %v\n", err)
@@ -39,7 +46,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	resultPath := filepath.Join(outputDir, "windows-assessment.json")
+	resultPath := filepath.Join(outputDir, baseName+".json")
 	if err := os.WriteFile(resultPath, data, 0644); err != nil {
 		panic(err)
 	}
@@ -69,4 +76,23 @@ func executableDirectory() string {
 		return "."
 	}
 	return filepath.Dir(executable)
+}
+
+func localIPv4() string {
+	addresses, err := net.InterfaceAddrs()
+	if err != nil {
+		return "unknown"
+	}
+	for _, address := range addresses {
+		ipNetwork, ok := address.(*net.IPNet)
+		if ok && !ipNetwork.IP.IsLoopback() && ipNetwork.IP.To4() != nil {
+			return ipNetwork.IP.String()
+		}
+	}
+	return "unknown"
+}
+
+func sanitizeFilename(value string) string {
+	value = strings.ReplaceAll(value, " ", "_")
+	return strings.ReplaceAll(value, ":", "_")
 }

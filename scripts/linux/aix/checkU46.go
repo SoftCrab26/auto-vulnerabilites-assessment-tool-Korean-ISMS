@@ -13,7 +13,6 @@ func checkU46(ctx ScanContext) CheckResult {
 	result := evalU46(input)
 	result.Code = "U-46"
 	result.Description = "Restrict ordinary users from running the mail queue."
-	result.MitreAttack = MitreAttack{Tactic: "Privilege Escalation", Techniques: []string{"T1548"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

@@ -8,10 +8,9 @@ type U42Input struct {
 func checkU42(ctx ScanContext) CheckResult {
 	const code = "U-42"
 	const description = "The operational need for active RPC services should be reviewed."
-	mitre := MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	input, errs := loadU42Input(ctx)
 	result := evalU42(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	return resultWithErrors(result, errs)
 }
 

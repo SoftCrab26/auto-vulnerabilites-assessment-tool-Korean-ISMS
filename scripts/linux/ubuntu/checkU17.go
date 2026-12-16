@@ -12,18 +12,12 @@ type U17Input struct {
 func checkU17(ctx ScanContext) CheckResult {
 	const code = "U-17"
 	const description = "System startup scripts should be owned by root and not writable by general users."
-	mitreAttack := MitreAttack{
-		Tactic:      "Persistence",
-		Techniques:  []string{"T1037"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU17Input()
 
 	result := evalU17(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

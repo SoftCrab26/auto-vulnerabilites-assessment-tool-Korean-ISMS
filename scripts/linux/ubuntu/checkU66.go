@@ -11,18 +11,12 @@ type U66Input struct {
 func checkU66(ctx ScanContext) CheckResult {
 	const code = "U-66"
 	const description = "System logging should be configured according to security policy."
-	mitreAttack := MitreAttack{
-		Tactic:      "Defense Evasion",
-		Techniques:  []string{"T1562"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU66Input()
 
 	result := evalU66(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

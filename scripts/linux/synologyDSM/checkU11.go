@@ -16,11 +16,6 @@ func checkU11(ctx ScanContext) CheckResult {
 	result := evalU11(input)
 	result.Code = "U-11"
 	result.Description = "System accounts that do not require login must use a non-login shell."
-	result.MitreAttack = MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1026"},
-	}
 	return resultWithErrors(result, errs)
 }
 

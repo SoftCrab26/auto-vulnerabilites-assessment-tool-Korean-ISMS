@@ -11,18 +11,12 @@ type U40Input struct {
 func checkU40(ctx ScanContext) CheckResult {
 	const code = "U-40"
 	const description = "NFS access control should be properly configured."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU40Input()
 
 	result := evalU40(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

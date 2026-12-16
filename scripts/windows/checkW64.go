@@ -9,32 +9,35 @@ type W64Input struct {
 func checkW64(ctx ScanContext) CheckResult {
 	const code = "W-64"
 	const description = "윈도우 방화벽 설정"
-	input, errs := loadW64Input(ctx)
-	result := evalW64(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW64Input(ctx)
+	return newCheckResultBuilder(evalW64(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW64Input(ctx ScanContext) (W64Input, []string) {
+func loadW64Input(ctx ScanContext) (W64Input, bool, error) {
 	var input W64Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'
 if (Get-Command Get-NetFirewallProfile -ErrorAction SilentlyContinue) { Get-NetFirewallProfile | ForEach-Object { $_.Name + '|' + $_.Enabled } } else { netsh.exe advfirewall show allprofiles state }
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.Firewall = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW64(input W64Input) CheckResult {
 	rawConfig := buildRawConfig("firewall", input.Firewall)
+	processed := "firewall=" + input.Firewall
 	firewall := strings.ToLower(input.Firewall)
 	if firewall == "" {
-		return interviewResult("Windows 방화벽 상태를 수집할 수 없습니다.", rawConfig)
+		return interviewResult(processed, rawConfig)
 	}
 	if strings.Contains(firewall, "|false") || strings.Contains(firewall, " state off") {
 		var vulnerableLines []string
@@ -44,7 +47,7 @@ func evalW64(input W64Input) CheckResult {
 				vulnerableLines = append(vulnerableLines, line)
 			}
 		}
-		return vulnerableResult("하나 이상의 Windows 방화벽 프로필이 사용 안 함입니다.", strings.Join(vulnerableLines, "\n"), rawConfig)
+		return vulnerableResult(processed, strings.Join(vulnerableLines, "\n"), rawConfig)
 	}
-	return goodResult("수집된 Windows 방화벽 프로필이 사용 상태입니다.", rawConfig)
+	return goodResult(processed, rawConfig)
 }

@@ -11,18 +11,12 @@ type U05Input struct {
 func checkU05(ctx ScanContext) CheckResult {
 	const code = "U-05"
 	const description = "No accounts other than root should have UID 0."
-	mitreAttack := MitreAttack{
-		Tactic:      "Credential Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU05Input()
 
 	result := evalU05(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

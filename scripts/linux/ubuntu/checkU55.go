@@ -11,18 +11,12 @@ type U55Input struct {
 func checkU55(ctx ScanContext) CheckResult {
 	const code = "U-55"
 	const description = "FTP accounts should have nologin or false shell."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU55Input()
 
 	result := evalU55(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

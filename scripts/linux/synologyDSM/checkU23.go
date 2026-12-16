@@ -17,7 +17,6 @@ func checkU23(ScanContext) CheckResult {
 	result := evalU23(input)
 	result.Code = "U-23"
 	result.Description = "SUID and SGID executables must be inventoried and justified."
-	result.MitreAttack = MitreAttack{Tactic: "Privilege Escalation", Techniques: []string{"T1548.001"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

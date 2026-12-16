@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from urllib.parse import quote
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
@@ -11,8 +12,15 @@ from starlette.status import HTTP_303_SEE_OTHER
 from app.config import MAX_UPLOAD_BYTES, UPLOAD_DIR
 from app.db import get_db
 from app.deps import require_user
-from app.models import DiagnosticItem, HostReport
-from app.services.guidelines import guidelines_as_dicts, list_guidelines, update_guideline
+from app.models import DiagnosticItem, Guideline, HostReport
+from app.services.guidelines import (
+    create_guideline,
+    delete_guideline,
+    guidelines_as_dicts,
+    list_guidelines,
+    list_os_types,
+    update_guideline,
+)
 from app.services.json_parser import parse_json_report
 from app.services.detail_to_risk import list_detailed_exports
 from app.services.stats import compute_stats, filter_diagnostics, filter_reports, load_reports
@@ -99,18 +107,23 @@ async def details(
 @router.get("/guidelines", response_class=HTMLResponse)
 async def guidelines_page(
     request: Request,
-    os_type: str = "Linux",
+    os_type: str = "전체",
     guideline_id: int | None = None,
+    q: str = "",
+    new: str | None = None,
     db: Session = Depends(get_db),
 ):
     user = _authed(request)
     if isinstance(user, RedirectResponse):
         return user
-    rows = list_guidelines(db, os_type)
+    rows = list_guidelines(db, os_type, q)
+    creating = new == "1"
     selected = None
-    if guideline_id:
-        selected = next((g for g in rows if g.id == guideline_id), None)
-    if selected is None and rows:
+    if not creating and guideline_id:
+        selected = db.query(Guideline).filter(Guideline.id == guideline_id).first()
+        if selected is not None and rows and selected.id not in {g.id for g in rows}:
+            selected = None
+    if not creating and selected is None and rows:
         selected = rows[0]
     return templates.TemplateResponse(
         request,
@@ -119,11 +132,15 @@ async def guidelines_page(
             "user": user,
             "active": "guidelines",
             "os_type": os_type,
-            "os_types": ["Linux", "Windows", "DBMS", "PC"],
+            "os_types": list_os_types(db),
+            "create_os_types": [t for t in list_os_types(db) if t != "전체"],
+            "q": q,
             "rows": rows,
             "selected": selected,
+            "creating": creating,
             "reports": load_reports(db),
             "flash": request.query_params.get("flash"),
+            "error": request.query_params.get("error"),
         },
     )
 
@@ -133,25 +150,91 @@ async def guidelines_save(
     request: Request,
     db: Session = Depends(get_db),
     guideline_id: int = Form(...),
-    os_type: str = Form("Linux"),
+    os_type: str = Form("전체"),
+    q: str = Form(""),
+    code: str = Form(""),
     title: str = Form(""),
     remediation: str = Form(""),
     pass_comment: str = Form(""),
     fail_comment: str = Form(""),
+    threat_code: str = Form(""),
 ):
     user = _authed(request)
     if isinstance(user, RedirectResponse):
         return user
-    update_guideline(
+    row, err = update_guideline(
         db,
         guideline_id,
         title=title,
         remediation=remediation,
         pass_comment=pass_comment,
         fail_comment=fail_comment,
+        code=code,
+        threat_code=threat_code,
     )
+    if err or row is None:
+        return RedirectResponse(
+            f"/guidelines?os_type={quote(os_type)}&q={quote(q)}&guideline_id={guideline_id}&error={quote(err or 'failed')}",
+            status_code=HTTP_303_SEE_OTHER,
+        )
     return RedirectResponse(
-        f"/guidelines?os_type={os_type}&guideline_id={guideline_id}&flash=saved",
+        f"/guidelines?os_type={quote(os_type)}&q={quote(q)}&guideline_id={row.id}&flash=saved",
+        status_code=HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/guidelines/create")
+async def guidelines_create(
+    request: Request,
+    db: Session = Depends(get_db),
+    os_type: str = Form("Linux"),
+    filter_os_type: str = Form("전체"),
+    q: str = Form(""),
+    code: str = Form(""),
+    title: str = Form(""),
+    remediation: str = Form(""),
+    pass_comment: str = Form(""),
+    fail_comment: str = Form(""),
+    threat_code: str = Form(""),
+):
+    user = _authed(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    row, err = create_guideline(
+        db,
+        os_type=os_type,
+        code=code,
+        title=title,
+        remediation=remediation,
+        pass_comment=pass_comment,
+        fail_comment=fail_comment,
+        threat_code=threat_code,
+    )
+    if err or row is None:
+        return RedirectResponse(
+            f"/guidelines?os_type={quote(filter_os_type)}&q={quote(q)}&new=1&error={quote(err or 'failed')}",
+            status_code=HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        f"/guidelines?os_type={quote(filter_os_type)}&q={quote(q)}&guideline_id={row.id}&flash=created",
+        status_code=HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/guidelines/delete")
+async def guidelines_delete(
+    request: Request,
+    db: Session = Depends(get_db),
+    guideline_id: int = Form(...),
+    os_type: str = Form("전체"),
+    q: str = Form(""),
+):
+    user = _authed(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    delete_guideline(db, guideline_id)
+    return RedirectResponse(
+        f"/guidelines?os_type={quote(os_type)}&q={quote(q)}&flash=deleted",
         status_code=HTTP_303_SEE_OTHER,
     )
 

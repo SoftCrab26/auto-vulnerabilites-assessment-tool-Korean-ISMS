@@ -11,68 +11,73 @@ type W17Input struct {
 func checkW17(ctx ScanContext) CheckResult {
 	const code = "W-17"
 	const description = "하드디스크 기본 공유 제거"
-	input, errs := loadW17Input(ctx)
-	result := evalW17(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW17Input(ctx)
+	return newCheckResultBuilder(evalW17(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW17Input(ctx ScanContext) (W17Input, []string) {
+func loadW17Input(ctx ScanContext) (W17Input, bool, error) {
 	var input W17Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'; $path='HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters'; $name='AutoShareServer'
 if(-not(Test-Path -LiteralPath $path -ErrorAction Stop)){'__MISSING__'}else{$item=Get-ItemProperty -LiteralPath $path -ErrorAction Stop;$p=$item.PSObject.Properties[$name];if($null -eq $p){'__MISSING__'}elseif($null -eq $p.Value){'__EMPTY__'}else{[string]$p.Value}}
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.RegAutoShareServer = output
+		hasData = true
 	}
-	if output, err := runPowerShell(`
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'; $path='HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters'; $name='AutoShareWks'
 if(-not(Test-Path -LiteralPath $path -ErrorAction Stop)){'__MISSING__'}else{$item=Get-ItemProperty -LiteralPath $path -ErrorAction Stop;$p=$item.PSObject.Properties[$name];if($null -eq $p){'__MISSING__'}elseif($null -eq $p.Value){'__EMPTY__'}else{[string]$p.Value}}
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.RegAutoShareWks = output
+		hasData = true
 	}
-	if output, err := runPowerShell(`
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'
 Get-CimInstance Win32_Share | ForEach-Object { $_.Name + '|' + $_.Path + '|' + $_.Type }
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.Shares = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW17(input W17Input) CheckResult {
 	rawConfig := buildRawConfig("reg.autoShareServer", input.RegAutoShareServer, "reg.autoShareWks", input.RegAutoShareWks, "shares", input.Shares)
+	var defaultShares []string
+	for _, line := range nonEmptyLines(input.Shares) {
+		lower := strings.ToLower(line)
+		if strings.HasPrefix(lower, "c$|") || strings.HasPrefix(lower, "admin$|") {
+			defaultShares = append(defaultShares, line)
+		}
+	}
+	processed := buildRawConfig("AutoShareServer", input.RegAutoShareServer, "AutoShareWks", input.RegAutoShareWks, "defaultShares", strings.Join(defaultShares, "\n"))
 	if evidenceUnavailable(input.Shares) {
-		return interviewResult("기본 공유 레지스트리 또는 공유 목록을 수집할 수 없습니다.", rawConfig)
+		return interviewResult(processed, rawConfig)
 	}
 	shares := strings.ToLower(input.Shares)
 	if registryMissing(input.RegAutoShareServer) && registryMissing(input.RegAutoShareWks) {
 		if strings.Contains(shares, "c$|") || strings.Contains(shares, "admin$|") {
-			var defaultShares []string
-			for _, line := range nonEmptyLines(input.Shares) {
-				lower := strings.ToLower(line)
-				if strings.HasPrefix(lower, "c$|") || strings.HasPrefix(lower, "admin$|") {
-					defaultShares = append(defaultShares, line)
-				}
-			}
-			vulnerableConfig := buildRawConfig("reg.autoShareServer", input.RegAutoShareServer, "reg.autoShareWks", input.RegAutoShareWks, "defaultShares", strings.Join(defaultShares, "\n"))
-			return vulnerableResult("AutoShare 레지스트리 값이 없고 기본 공유가 존재합니다.", vulnerableConfig, rawConfig)
+			vulnerableConfig := buildRawConfig("AutoShareServer", input.RegAutoShareServer, "AutoShareWks", input.RegAutoShareWks, "defaultShares", strings.Join(defaultShares, "\n"))
+			return vulnerableResult(processed, vulnerableConfig, rawConfig)
 		}
-		return goodResult("AutoShare 레지스트리 값은 없지만 기본 공유가 존재하지 않습니다.", rawConfig)
+		return goodResult(processed, rawConfig)
 	}
 	if input.RegAutoShareServer == "0" || input.RegAutoShareWks == "0" {
 		if !strings.Contains(shares, "c$|") && !strings.Contains(shares, "admin$|") {
-			return goodResult("기본 공유 자동 생성이 해제되고 기본 공유가 없습니다.", rawConfig)
+			return goodResult(processed, rawConfig)
 		}
 	}
-	vulnerableConfig := buildRawConfig("reg.autoShareServer", input.RegAutoShareServer, "reg.autoShareWks", input.RegAutoShareWks)
-	return vulnerableResult("AutoShareServer="+input.RegAutoShareServer+", AutoShareWks="+input.RegAutoShareWks, vulnerableConfig, rawConfig)
+	vulnerableConfig := buildRawConfig("AutoShareServer", input.RegAutoShareServer, "AutoShareWks", input.RegAutoShareWks)
+	return vulnerableResult(processed, vulnerableConfig, rawConfig)
 }

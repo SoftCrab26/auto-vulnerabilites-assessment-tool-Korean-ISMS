@@ -7,18 +7,12 @@ type U45Input struct {
 func checkU45(ctx ScanContext) CheckResult {
 	const code = "U-45"
 	const description = "Mail service version should be up to date."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1051"},
-	}
 
 	input, errs := loadU45Input(ctx)
 
 	result := evalU45(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

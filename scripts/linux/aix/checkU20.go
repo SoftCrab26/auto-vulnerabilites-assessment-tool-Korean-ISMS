@@ -9,7 +9,6 @@ func checkU20(ctx ScanContext) CheckResult {
 	result := evalU20(loadU20Input())
 	result.Code = "U-20"
 	result.Description = "/etc/inetd.conf must be owned by root and have permissions no broader than 0600."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	return result
 }
 

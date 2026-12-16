@@ -10,51 +10,60 @@ type W33Input struct {
 func checkW33(ctx ScanContext) CheckResult {
 	const code = "W-33"
 	const description = "HTTP/FTP/SMTP 배너 차단"
-	input, errs := loadW33Input(ctx)
-	result := evalW33(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW33Input(ctx)
+	return newCheckResultBuilder(evalW33(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW33Input(ctx ScanContext) (W33Input, []string) {
+func loadW33Input(ctx ScanContext) (W33Input, bool, error) {
 	var input W33Input
-	var errs []string
+	var err error
+	hasData := false
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "W3SVC"); ok {
 		input.ServiceW3SVC = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceW3SVC = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "MSFTPSVC"); ok {
 		input.ServiceMSFTPSVC = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceMSFTPSVC = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "ftpsvc"); ok {
 		input.ServiceFtpsvc = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceFtpsvc = "NOT_INSTALLED"
+		hasData = true
 	}
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "SMTPSVC"); ok {
 		input.ServiceSMTPSVC = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceSMTPSVC = "NOT_INSTALLED"
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW33(input W33Input) CheckResult {
 	rawConfig := buildRawConfig("service.W3SVC", input.ServiceW3SVC, "service.MSFTPSVC", input.ServiceMSFTPSVC, "service.ftpsvc", input.ServiceFtpsvc, "service.SMTPSVC", input.ServiceSMTPSVC)
 	if isDisabled(input.ServiceW3SVC) && isDisabled(input.ServiceMSFTPSVC) && isDisabled(input.ServiceFtpsvc) && isDisabled(input.ServiceSMTPSVC) {
-		return goodResult("HTTP, FTP, SMTP 서비스가 구동되지 않아 배너가 노출되지 않습니다.", rawConfig)
+		return goodResult(rawConfig, rawConfig)
 	}
-	return interviewResult("HTTP/FTP/SMTP 배너 노출은 실제 접속 응답으로 확인해야 합니다.", rawConfig)
+	return interviewResult(rawConfig, rawConfig)
 }

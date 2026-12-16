@@ -13,18 +13,12 @@ type U67Input struct {
 func checkU67(ctx ScanContext) CheckResult {
 	const code = "U-67"
 	const description = "Log directory and files should be owned by root with permission 644 or less."
-	mitreAttack := MitreAttack{
-		Tactic:      "Defense Evasion",
-		Techniques:  []string{"T1562"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU67Input()
 
 	result := evalU67(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

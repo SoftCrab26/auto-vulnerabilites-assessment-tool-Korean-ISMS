@@ -11,10 +11,9 @@ type U28Input struct {
 func checkU28(ctx ScanContext) CheckResult {
 	const code = "U-28"
 	const description = "Specific IP and port access restrictions should be configured."
-	mitre := MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	input, errs := loadU28Input(ctx)
 	result := evalU28(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	return resultWithErrors(result, errs)
 }
 

@@ -21,10 +21,9 @@ type U37Input struct {
 func checkU37(ctx ScanContext) CheckResult {
 	const code = "U-37"
 	const description = "AIX cron and at files and directories should have restrictive ownership and permissions."
-	mitre := MitreAttack{Tactic: "Persistence", Techniques: []string{"T1053"}, Mitigations: []string{"M1022"}}
 	input, errs := loadU37Input()
 	result := evalU37(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	if len(errs) > 0 && result.Status == StatusGood {
 		result.Status = StatusInterview
 		result.ProcessedConfig = "cron_permissions=incomplete"

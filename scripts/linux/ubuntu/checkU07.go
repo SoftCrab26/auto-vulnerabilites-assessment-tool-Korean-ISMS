@@ -12,18 +12,12 @@ type U07Input struct {
 func checkU07(ctx ScanContext) CheckResult {
 	const code = "U-07"
 	const description = "Unnecessary default accounts should be removed or have nologin shell."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU07Input()
 
 	result := evalU07(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

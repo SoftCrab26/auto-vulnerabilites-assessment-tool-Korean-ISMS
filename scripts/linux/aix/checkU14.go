@@ -124,7 +124,6 @@ func checkU14(ctx ScanContext) CheckResult {
 	result := evalU14(loadU14Input())
 	result.Code = "U-14"
 	result.Description = "PATH must not contain the current-directory component '.'."
-	result.MitreAttack = MitreAttack{Tactic: "Execution", Techniques: []string{"T1059"}, Mitigations: []string{"M1022"}}
 	return result
 }
 

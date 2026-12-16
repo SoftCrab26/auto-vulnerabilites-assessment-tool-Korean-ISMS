@@ -10,10 +10,9 @@ type U34Input struct {
 func checkU34(ctx ScanContext) CheckResult {
 	const code = "U-34"
 	const description = "Finger service should be disabled."
-	mitre := MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	input, errs := loadU34Input(ctx)
 	result := evalU34(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	return resultWithErrors(result, errs)
 }
 

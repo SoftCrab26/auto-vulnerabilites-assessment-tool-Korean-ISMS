@@ -13,10 +13,9 @@ type U40Input struct {
 func checkU40(ctx ScanContext) CheckResult {
 	const code = "U-40"
 	const description = "AIX NFS exports should restrict access to specific clients."
-	mitre := MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	input, errs := loadU40Input()
 	result := evalU40(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	if len(errs) > 0 && result.Status == StatusNotApplicable {
 		result.Status = StatusInterview
 		result.ProcessedConfig = "nfs_exports=evidence_unavailable"

@@ -23,7 +23,6 @@ func checkU67(ctx ScanContext) CheckResult {
 	result := evalU67(input)
 	result.Code = "U-67"
 	result.Description = "DSM key log directories and files should have secure ownership and modes."
-	result.MitreAttack = MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1562"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

@@ -11,18 +11,12 @@ type U46Input struct {
 func checkU46(ctx ScanContext) CheckResult {
 	const code = "U-46"
 	const description = "일반 사용자의 메일 서비스 실행을 제한해야 합니다."
-	mitreAttack := MitreAttack{
-		Tactic:      "Privilege Escalation",
-		Techniques:  []string{"T1548"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU46Input()
 
 	result := evalU46(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

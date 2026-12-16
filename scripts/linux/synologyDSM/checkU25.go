@@ -17,7 +17,6 @@ func checkU25(ScanContext) CheckResult {
 	result := evalU25(input)
 	result.Code = "U-25"
 	result.Description = "World-writable files in fixed system roots must be inventoried and justified."
-	result.MitreAttack = MitreAttack{Tactic: "Privilege Escalation", Techniques: []string{"T1222.002"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

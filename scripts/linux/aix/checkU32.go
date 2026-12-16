@@ -19,10 +19,9 @@ type U32Input struct {
 func checkU32(ctx ScanContext) CheckResult {
 	const code = "U-32"
 	const description = "Home directories specified in /etc/passwd must exist."
-	mitre := MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1026"}}
 	input, errs := loadU32Input()
 	result := evalU32(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	if len(errs) > 0 && result.Status == StatusGood {
 		result.Status = StatusInterview
 		result.ProcessedConfig = "home_existence=incomplete"

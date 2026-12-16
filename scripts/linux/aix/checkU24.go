@@ -23,7 +23,6 @@ func checkU24(ctx ScanContext) CheckResult {
 	result := evalU24(loadU24Input())
 	result.Code = "U-24"
 	result.Description = "System and user environment files must have an appropriate owner and no group/other write permission."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1552"}, Mitigations: []string{"M1022"}}
 	return result
 }
 

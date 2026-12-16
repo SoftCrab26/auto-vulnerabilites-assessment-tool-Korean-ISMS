@@ -9,17 +9,18 @@ type W45Input struct {
 func checkW45(ctx ScanContext) CheckResult {
 	const code = "W-45"
 	const description = "백신 프로그램 설치"
-	input, errs := loadW45Input(ctx)
-	result := evalW45(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW45Input(ctx)
+	return newCheckResultBuilder(evalW45(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW45Input(ctx ScanContext) (W45Input, []string) {
+func loadW45Input(ctx ScanContext) (W45Input, bool, error) {
 	var input W45Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'
 if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
     $status = Get-MpComputerStatus
@@ -29,21 +30,23 @@ if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
   } else {
     Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue | ForEach-Object { $_.displayName + '|' + $_.productState }
   }
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.Antivirus = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW45(input W45Input) CheckResult {
 	rawConfig := buildRawConfig("antivirus", input.Antivirus)
+	processed := "antivirus=" + input.Antivirus
 	if evidenceUnavailable(input.Antivirus) {
-		return interviewResult("백신 제품 정보를 수집할 수 없습니다. 백신 콘솔 또는 설치 프로그램을 확인해야 합니다.", rawConfig)
+		return interviewResult(processed, rawConfig)
 	}
 	if strings.TrimSpace(input.Antivirus) != "" && !strings.HasPrefix(input.Antivirus, "ERROR:") {
-		return goodResult("백신 제품 상태를 수집했습니다.", rawConfig)
+		return goodResult(processed, rawConfig)
 	}
-	return vulnerableResult("백신 제품 정보를 찾지 못했습니다.", "antivirus="+input.Antivirus, rawConfig)
+	return vulnerableResult(processed, processed, rawConfig)
 }

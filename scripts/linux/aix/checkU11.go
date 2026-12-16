@@ -14,7 +14,6 @@ func checkU11(ctx ScanContext) CheckResult {
 	result := evalU11(input)
 	result.Code = "U-11"
 	result.Description = "AIX system accounts that do not need interactive access must have disabled shells."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

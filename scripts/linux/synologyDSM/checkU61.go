@@ -16,7 +16,6 @@ func checkU61(ctx ScanContext) CheckResult {
 	result := evalU61(input)
 	result.Code = "U-61"
 	result.Description = "SNMP should restrict sources and exposed object views."
-	result.MitreAttack = MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

@@ -7,36 +7,39 @@ type W49Input struct {
 func checkW49(ctx ScanContext) CheckResult {
 	const code = "W-49"
 	const description = "원격 시스템에서 강제로 시스템 종료"
-	input, errs := loadW49Input(ctx)
-	result := evalW49(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW49Input(ctx)
+	return newCheckResultBuilder(evalW49(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW49Input(ctx ScanContext) (W49Input, []string) {
+func loadW49Input(ctx ScanContext) (W49Input, bool, error) {
 	var input W49Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'; $path=Join-Path $env:TEMP ('secuwow-w49-'+[guid]::NewGuid().ToString()+'.inf')
 try { secedit.exe /export /cfg $path /areas SECURITYPOLICY USER_RIGHTS /quiet | Out-Null; Get-Content -LiteralPath $path -Raw -ErrorAction Stop }
 finally { if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue} }
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.Secpol = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW49(input W49Input) CheckResult {
 	rawConfig := buildRawConfig("secpol", input.Secpol)
 	policy := input.Secpol
+	processed := configLine(policy, "SeRemoteShutdownPrivilege")
 	if policyUnavailable(policy) || policyValue(policy, "SeRemoteShutdownPrivilege") == "" {
-		return interviewResult("원격 시스템 강제 종료 권한을 수집할 수 없습니다.", rawConfig)
+		return interviewResult("SeRemoteShutdownPrivilege=<unavailable>", rawConfig)
 	}
 	if onlyAllowedSIDs(policySIDs(policy, "SeRemoteShutdownPrivilege"), "S-1-5-32-544") {
-		return goodResult("원격 시스템 강제 종료 권한이 Administrators로 제한됩니다.", rawConfig)
+		return goodResult(processed, rawConfig)
 	}
-	return vulnerableResult("SeRemoteShutdownPrivilege="+policyValue(policy, "SeRemoteShutdownPrivilege"), configLine(policy, "SeRemoteShutdownPrivilege"), rawConfig)
+	return vulnerableResult(processed, processed, rawConfig)
 }

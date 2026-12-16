@@ -13,7 +13,6 @@ func checkU48(ctx ScanContext) CheckResult {
 	result := evalU48(input)
 	result.Code = "U-48"
 	result.Description = "Disable sendmail EXPN and VRFY commands."
-	result.MitreAttack = MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

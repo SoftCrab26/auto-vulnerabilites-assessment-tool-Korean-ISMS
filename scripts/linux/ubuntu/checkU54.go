@@ -7,18 +7,12 @@ type U54Input struct {
 func checkU54(ctx ScanContext) CheckResult {
 	const code = "U-54"
 	const description = "Unencrypted FTP service should be disabled."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU54Input(ctx)
 
 	result := evalU54(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

@@ -9,7 +9,6 @@ func checkU19(ctx ScanContext) CheckResult {
 	result := evalU19(loadU19Input())
 	result.Code = "U-19"
 	result.Description = "/etc/hosts must be owned by root, bin, or sys and have permissions no broader than 0644."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1022"}}
 	return result
 }
 

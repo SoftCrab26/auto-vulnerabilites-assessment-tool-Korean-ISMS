@@ -15,11 +15,6 @@ func checkU08(ctx ScanContext) CheckResult {
 	result := evalU08(input)
 	result.Code = "U-08"
 	result.Description = "DSM administrators group membership must be limited to authorized accounts."
-	result.MitreAttack = MitreAttack{
-		Tactic:      "Privilege Escalation",
-		Techniques:  []string{"T1548.003"},
-		Mitigations: []string{"M1026"},
-	}
 	return resultWithErrors(result, errs)
 }
 

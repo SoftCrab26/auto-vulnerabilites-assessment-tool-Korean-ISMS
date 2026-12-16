@@ -18,11 +18,6 @@ func checkU09(ctx ScanContext) CheckResult {
 	result := evalU09(input)
 	result.Code = "U-09"
 	result.Description = "DSM groups must be reviewed for operational necessity."
-	result.MitreAttack = MitreAttack{
-		Tactic:      "Defense Evasion",
-		Techniques:  []string{"T1036"},
-		Mitigations: []string{"M1022"},
-	}
 	return resultWithErrors(result, errs)
 }
 

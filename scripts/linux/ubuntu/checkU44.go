@@ -12,18 +12,12 @@ type U44Input struct {
 func checkU44(ctx ScanContext) CheckResult {
 	const code = "U-44"
 	const description = "tftp, talk, ntalk services should be disabled."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU44Input(ctx)
 
 	result := evalU44(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

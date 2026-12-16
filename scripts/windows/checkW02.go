@@ -9,14 +9,14 @@ type W02Input struct {
 func checkW02(ctx ScanContext) CheckResult {
 	const code = "W-02"
 	const description = "Guest 계정 비활성화"
-	input, errs := loadW02Input()
-	result := evalW02(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW02Input()
+	return newCheckResultBuilder(evalW02(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW02Input() (W02Input, []string) {
+func loadW02Input() (W02Input, bool, error) {
 	const script = `
 $ErrorActionPreference = 'Stop'
 if (Get-Command Get-LocalUser -ErrorAction SilentlyContinue) {
@@ -29,24 +29,24 @@ if (Get-Command Get-LocalUser -ErrorAction SilentlyContinue) {
 
 	accounts, err := runPowerShell(script)
 	if err != nil {
-		return W02Input{}, []string{err.Error()}
+		return W02Input{}, false, err
 	}
-	return W02Input{Accounts: accounts}, nil
+	return W02Input{Accounts: accounts}, true, nil
 }
 
 func evalW02(input W02Input) CheckResult {
 	accounts := strings.TrimSpace(input.Accounts)
 	if accounts == "" || strings.HasPrefix(accounts, "ERROR:") {
-		return interviewResult("로컬 계정 목록을 수집할 수 없습니다. 수집 권한과 실행 환경을 확인해야 합니다.", input.Accounts)
+		return interviewResult("GuestAccount=<unavailable>", input.Accounts)
 	}
 	for _, line := range nonEmptyLines(input.Accounts) {
 		parts := strings.Split(line, "|")
 		if len(parts) >= 3 && strings.HasSuffix(parts[2], "-501") {
 			if strings.EqualFold(parts[1], "false") {
-				return goodResult("기본 Guest 계정이 비활성화되어 있습니다.", input.Accounts)
+				return goodResult(line, input.Accounts)
 			}
-			return vulnerableResult("기본 Guest 계정이 활성화되어 있습니다.", line, input.Accounts)
+			return vulnerableResult(line, line, input.Accounts)
 		}
 	}
-	return goodResult("기본 Guest 계정이 존재하지 않거나 비활성화 상태입니다.", input.Accounts)
+	return goodResult("GuestAccount=<not-found>", input.Accounts)
 }

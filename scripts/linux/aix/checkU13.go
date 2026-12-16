@@ -14,7 +14,6 @@ func checkU13(ctx ScanContext) CheckResult {
 	result := evalU13(input)
 	result.Code = "U-13"
 	result.Description = "AIX password hashes must use SHA-2 or a stronger algorithm."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1110"}, Mitigations: []string{"M1027"}}
 	return resultWithErrors(result, errs)
 }
 

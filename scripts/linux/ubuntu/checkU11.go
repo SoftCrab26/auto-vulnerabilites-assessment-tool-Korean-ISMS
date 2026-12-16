@@ -12,18 +12,12 @@ type U11Input struct {
 func checkU11(ctx ScanContext) CheckResult {
 	const code = "U-11"
 	const description = "Accounts that do not require login should have /bin/false or /sbin/nologin shell."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU11Input()
 
 	result := evalU11(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

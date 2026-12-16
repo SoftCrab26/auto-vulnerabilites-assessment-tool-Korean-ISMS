@@ -1,13 +1,5 @@
 package main
 
-// MitreAttack is serialized with lowercase JSON keys to match the web UI
-// test_data / analyzer schema (dns_srv_*.json style).
-type MitreAttack struct {
-	Tactic      string   `json:"tactic"`
-	Techniques  []string `json:"techniques"`
-	Mitigations []string `json:"mitigations"`
-}
-
 type Status int
 
 const (
@@ -22,14 +14,13 @@ const (
 // CheckResult is the canonical JSON array element written by linux-check.
 // Field order and names match frontend/ui/test_data/*.json.
 type CheckResult struct {
-	RawConfig        string      `json:"RawConfig"`
-	VulnerableConfig string      `json:"VulnerableConfig"`
-	ErrMsg           string      `json:"ErrMsg"`
-	Description      string      `json:"Description"`
-	Status           Status      `json:"Status"`
-	ProcessedConfig  string      `json:"ProcessedConfig"`
-	MitreAttack      MitreAttack `json:"MitreAttack"`
-	Code             string      `json:"Code"`
+	RawConfig        string `json:"RawConfig"`
+	VulnerableConfig string `json:"VulnerableConfig"`
+	ErrMsg           string `json:"ErrMsg"`
+	Description      string `json:"Description"`
+	Status           Status `json:"Status"`
+	ProcessedConfig  string `json:"ProcessedConfig"`
+	Code             string `json:"Code"`
 }
 
 func (status Status) toString() string {

@@ -15,7 +15,6 @@ func checkU09(ctx ScanContext) CheckResult {
 	result := evalU09(input)
 	result.Code = "U-09"
 	result.Description = "Potentially unnecessary groups must be reviewed before removal."
-	result.MitreAttack = MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1036"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

@@ -8,44 +8,49 @@ type W28Input struct {
 func checkW28(ctx ScanContext) CheckResult {
 	const code = "W-28"
 	const description = "터미널 서비스 암호화 수준 설정"
-	input, errs := loadW28Input(ctx)
-	result := evalW28(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW28Input(ctx)
+	return newCheckResultBuilder(evalW28(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW28Input(ctx ScanContext) (W28Input, []string) {
+func loadW28Input(ctx ScanContext) (W28Input, bool, error) {
 	var input W28Input
-	var errs []string
+	var err error
+	hasData := false
 	if ctx.ServiceErr != nil {
-		errs = append(errs, ctx.ServiceErr.Error())
+		err = appendError(err, ctx.ServiceErr)
 	} else if service, ok := windowsService(ctx.Services, "TermService"); ok {
 		input.ServiceTermService = serviceEvidence(service)
+		hasData = true
 	} else {
 		input.ServiceTermService = "NOT_INSTALLED"
+		hasData = true
 	}
-	if output, err := runPowerShell(`
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'; $path='HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp'; $name='MinEncryptionLevel'
 if(-not(Test-Path -LiteralPath $path -ErrorAction Stop)){'__MISSING__'}else{$item=Get-ItemProperty -LiteralPath $path -ErrorAction Stop;$p=$item.PSObject.Properties[$name];if($null -eq $p){'__MISSING__'}elseif($null -eq $p.Value){'__EMPTY__'}else{[string]$p.Value}}
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.RegMinEncryptionLevel = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW28(input W28Input) CheckResult {
 	rawConfig := buildRawConfig("service.TermService", input.ServiceTermService, "reg.minEncryptionLevel", input.RegMinEncryptionLevel)
+	processed := buildRawConfig("service.TermService", input.ServiceTermService, "MinEncryptionLevel", input.RegMinEncryptionLevel)
 	if isDisabled(input.ServiceTermService) {
-		return goodResult("원격 데스크톱 서비스를 사용하지 않습니다.", rawConfig)
+		return goodResult(processed, rawConfig)
 	}
 	if registryMissing(input.RegMinEncryptionLevel) {
-		return interviewResult("원격 데스크톱 암호화 수준의 유효 설정을 확인할 수 없습니다.", rawConfig)
+		return interviewResult(processed, rawConfig)
 	}
 	if intValue(input.RegMinEncryptionLevel, -1) >= 2 {
-		return goodResult("터미널 서비스 암호화 수준이 중간 이상입니다.", rawConfig)
+		return goodResult(processed, rawConfig)
 	}
-	return vulnerableResult("MinEncryptionLevel="+input.RegMinEncryptionLevel, "MinEncryptionLevel="+input.RegMinEncryptionLevel, rawConfig)
+	return vulnerableResult(processed, "MinEncryptionLevel="+input.RegMinEncryptionLevel, rawConfig)
 }

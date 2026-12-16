@@ -16,7 +16,6 @@ func checkU17(ScanContext) CheckResult {
 	result := evalU17(input)
 	result.Code = "U-17"
 	result.Description = "DSM startup scripts must be root-owned and not writable by group or others."
-	result.MitreAttack = MitreAttack{Tactic: "Persistence", Techniques: []string{"T1037"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

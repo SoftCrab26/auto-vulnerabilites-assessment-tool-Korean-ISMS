@@ -12,18 +12,12 @@ type U01Input struct {
 func checkU01(ctx ScanContext) CheckResult {
 	const code = "U-01"
 	const description = "SSH root login should be disabled to prevent unauthorized access."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1078.002", "T1133"}, // Valid Accounts, External Remote Services
-		Mitigations: []string{"M1042"},              // Disable or Remove Accounts
-	}
 
 	input, errs := loadU01Input(ctx)
 
 	result := evalU01(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

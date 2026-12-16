@@ -24,11 +24,6 @@ func checkU04(ctx ScanContext) CheckResult {
 	result := evalU04(input)
 	result.Code = "U-04"
 	result.Description = "/etc/passwd and /etc/shadow must have secure ownership and permissions."
-	result.MitreAttack = MitreAttack{
-		Tactic:      "Credential Access",
-		Techniques:  []string{"T1003.008"},
-		Mitigations: []string{"M1026"},
-	}
 	return resultWithErrors(result, errs)
 }
 

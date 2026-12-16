@@ -20,7 +20,6 @@ func checkU51(ctx ScanContext) CheckResult {
 	result := evalU51(input)
 	result.Code = "U-51"
 	result.Description = "DNS 동적 업데이트를 비활성화하거나 허가된 대상에만 허용해야 합니다."
-	result.MitreAttack = MitreAttack{Tactic: "Impact", Techniques: []string{"T1565"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

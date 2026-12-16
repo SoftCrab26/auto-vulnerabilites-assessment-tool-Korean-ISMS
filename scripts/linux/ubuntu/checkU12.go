@@ -12,18 +12,12 @@ type U12Input struct {
 func checkU12(ctx ScanContext) CheckResult {
 	const code = "U-12"
 	const description = "Session timeout should be set to 600 seconds (10 minutes) or less."
-	mitreAttack := MitreAttack{
-		Tactic:      "Credential Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1028"},
-	}
 
 	input, errs := loadU12Input()
 
 	result := evalU12(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

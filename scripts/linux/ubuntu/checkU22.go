@@ -13,18 +13,12 @@ type U22Input struct {
 func checkU22(ctx ScanContext) CheckResult {
 	const code = "U-22"
 	const description = "/etc/services should be owned by root/bin/sys with permission 644 or less."
-	mitreAttack := MitreAttack{
-		Tactic:      "Discovery",
-		Techniques:  []string{"T1082"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU22Input()
 
 	result := evalU22(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

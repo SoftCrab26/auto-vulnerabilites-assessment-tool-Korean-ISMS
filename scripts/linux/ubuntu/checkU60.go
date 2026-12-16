@@ -11,18 +11,12 @@ type U60Input struct {
 func checkU60(ctx ScanContext) CheckResult {
 	const code = "U-60"
 	const description = "SNMP Community String should be complex (not public/private)."
-	mitreAttack := MitreAttack{
-		Tactic:      "Discovery",
-		Techniques:  []string{"T1082"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU60Input()
 
 	result := evalU60(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

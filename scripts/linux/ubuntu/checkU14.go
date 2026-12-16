@@ -12,18 +12,12 @@ type U14Input struct {
 func checkU14(ctx ScanContext) CheckResult {
 	const code = "U-14"
 	const description = "PATH environment variable should not contain '.' at the beginning or middle."
-	mitreAttack := MitreAttack{
-		Tactic:      "Execution",
-		Techniques:  []string{"T1059"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU14Input()
 
 	result := evalU14(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

@@ -19,7 +19,6 @@ func checkU26(ctx ScanContext) CheckResult {
 	result := evalU26(loadU26Input())
 	result.Code = "U-26"
 	result.Description = "Regular files must not be stored in /dev."
-	result.MitreAttack = MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1036"}, Mitigations: []string{"M1022"}}
 	return result
 }
 

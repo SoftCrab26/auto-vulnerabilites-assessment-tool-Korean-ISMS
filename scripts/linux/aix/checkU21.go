@@ -9,7 +9,6 @@ func checkU21(ctx ScanContext) CheckResult {
 	result := evalU21(loadU21Input())
 	result.Code = "U-21"
 	result.Description = "/etc/syslog.conf must be owned by root, bin, or sys and have permissions no broader than 0640."
-	result.MitreAttack = MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1562"}, Mitigations: []string{"M1022"}}
 	return result
 }
 

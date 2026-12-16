@@ -13,18 +13,12 @@ type U20Input struct {
 func checkU20(ctx ScanContext) CheckResult {
 	const code = "U-20"
 	const description = "/etc/(x)inetd.conf should be owned by root with permission 600 or less."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU20Input()
 
 	result := evalU20(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

@@ -9,7 +9,6 @@ func checkU19(ScanContext) CheckResult {
 	result := evalU19(input)
 	result.Code = "U-19"
 	result.Description = "/etc/hosts must be root-owned with mode 0644 or more restrictive."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

@@ -63,6 +63,7 @@ class Guideline(Base):
     os_type: Mapped[str] = mapped_column(String(32), nullable=False, default="Linux")
     code: Mapped[str] = mapped_column(String(32), nullable=False)
     title: Mapped[str] = mapped_column(String(512), default="")
+    threat_code: Mapped[str] = mapped_column(String(32), default="")
     remediation: Mapped[str] = mapped_column(Text, default="")
     pass_comment: Mapped[str] = mapped_column(Text, default="")
     fail_comment: Mapped[str] = mapped_column(Text, default="")

@@ -23,7 +23,6 @@ func checkU24(ScanContext) CheckResult {
 	result := evalU24(input)
 	result.Code = "U-24"
 	result.Description = "User environment files must be owned by root or their user and not writable by others."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1552"}, Mitigations: []string{"M1022"}}
 	return resultWithErrors(result, errs)
 }
 

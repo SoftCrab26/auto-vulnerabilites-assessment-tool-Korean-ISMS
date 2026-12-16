@@ -13,18 +13,12 @@ type U21Input struct {
 func checkU21(ctx ScanContext) CheckResult {
 	const code = "U-21"
 	const description = "syslog/rsyslog config should be owned by root/bin/sys with permission 640 or less."
-	mitreAttack := MitreAttack{
-		Tactic:      "Defense Evasion",
-		Techniques:  []string{"T1562"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU21Input()
 
 	result := evalU21(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

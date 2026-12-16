@@ -9,7 +9,6 @@ func checkU18(ctx ScanContext) CheckResult {
 	result := evalU18(loadU18Input())
 	result.Code = "U-18"
 	result.Description = "/etc/security/passwd must be owned by root or security and have permissions no broader than 0600."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1003.008"}, Mitigations: []string{"M1026"}}
 	return result
 }
 

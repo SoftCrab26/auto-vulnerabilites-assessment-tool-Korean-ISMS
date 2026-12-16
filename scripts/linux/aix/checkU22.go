@@ -9,7 +9,6 @@ func checkU22(ctx ScanContext) CheckResult {
 	result := evalU22(loadU22Input())
 	result.Code = "U-22"
 	result.Description = "/etc/services must be owned by root, bin, or sys and have permissions no broader than 0644."
-	result.MitreAttack = MitreAttack{Tactic: "Discovery", Techniques: []string{"T1082"}, Mitigations: []string{"M1022"}}
 	return result
 }
 

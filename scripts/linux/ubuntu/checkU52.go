@@ -7,18 +7,12 @@ type U52Input struct {
 func checkU52(ctx ScanContext) CheckResult {
 	const code = "U-52"
 	const description = "Telnet service should be disabled (use SSH instead)."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU52Input(ctx)
 
 	result := evalU52(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

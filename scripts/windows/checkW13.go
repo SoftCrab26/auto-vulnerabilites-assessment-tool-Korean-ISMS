@@ -7,14 +7,14 @@ type W13Input struct{ RegistryEvidence string }
 func checkW13(ctx ScanContext) CheckResult {
 	const code = "W-13"
 	const description = "콘솔 로그온 시 로컬 계정에서 빈 암호 사용 제한"
-	input, errs := loadW13Input()
-	result := evalW13(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW13Input()
+	return newCheckResultBuilder(evalW13(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW13Input() (W13Input, []string) {
+func loadW13Input() (W13Input, bool, error) {
 	const script = `
 $ErrorActionPreference = 'Stop'
 $path='HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'; $name='LimitBlankPasswordUse'
@@ -23,21 +23,22 @@ else { $item=Get-ItemProperty -LiteralPath $path -ErrorAction Stop; $p=$item.PSO
 `
 	output, err := runPowerShell(script)
 	if err != nil {
-		return W13Input{}, []string{err.Error()}
+		return W13Input{}, false, err
 	}
-	return W13Input{RegistryEvidence: output}, nil
+	return W13Input{RegistryEvidence: output}, true, nil
 }
 
 func evalW13(input W13Input) CheckResult {
 	value := strings.TrimSpace(strings.TrimPrefix(input.RegistryEvidence, "LimitBlankPasswordUse="))
+	processed := "LimitBlankPasswordUse=" + value
 	if value == "" {
-		return interviewResult("빈 암호 사용 제한 정책을 수집할 수 없습니다.", input.RegistryEvidence)
+		return interviewResult(processed, input.RegistryEvidence)
 	}
 	if value == "__MISSING__" || value == "__EMPTY__" {
-		return interviewResult("빈 암호 사용 제한 정책의 유효 기본값을 확인할 수 없습니다.", input.RegistryEvidence)
+		return interviewResult(processed, input.RegistryEvidence)
 	}
 	if value == "1" {
-		return goodResult("LimitBlankPasswordUse=1, 빈 암호 사용 제한이 사용입니다.", input.RegistryEvidence)
+		return goodResult(processed, input.RegistryEvidence)
 	}
-	return vulnerableResult("LimitBlankPasswordUse="+value, input.RegistryEvidence, input.RegistryEvidence)
+	return vulnerableResult(processed, input.RegistryEvidence, input.RegistryEvidence)
 }

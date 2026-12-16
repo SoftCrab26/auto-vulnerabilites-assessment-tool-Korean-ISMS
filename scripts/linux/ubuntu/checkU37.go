@@ -13,18 +13,12 @@ type U37Input struct {
 func checkU37(ctx ScanContext) CheckResult {
 	const code = "U-37"
 	const description = "crontab and at related files should have permission 640 or less and no general user execute permission."
-	mitreAttack := MitreAttack{
-		Tactic:      "Persistence",
-		Techniques:  []string{"T1053"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU37Input()
 
 	result := evalU37(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

@@ -12,18 +12,12 @@ type U35Input struct {
 func checkU35(ctx ScanContext) CheckResult {
 	const code = "U-35"
 	const description = "Anonymous access to shared services should be restricted."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU35Input()
 
 	result := evalU35(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

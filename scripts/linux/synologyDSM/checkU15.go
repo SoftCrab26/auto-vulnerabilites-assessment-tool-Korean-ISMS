@@ -22,7 +22,6 @@ func checkU15(ScanContext) CheckResult {
 	result := evalU15(input)
 	result.Code = "U-15"
 	result.Description = "Files without a valid owner must be identified and reviewed."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1003"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

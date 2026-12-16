@@ -10,41 +10,44 @@ type W40Input struct {
 func checkW40(ctx ScanContext) CheckResult {
 	const code = "W-40"
 	const description = "정책에 따른 시스템 로깅 설정"
-	input, errs := loadW40Input(ctx)
-	result := evalW40(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW40Input(ctx)
+	return newCheckResultBuilder(evalW40(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW40Input(ctx ScanContext) (W40Input, []string) {
+func loadW40Input(ctx ScanContext) (W40Input, bool, error) {
 	var input W40Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'; $path=Join-Path $env:TEMP ('secuwow-w40-'+[guid]::NewGuid().ToString()+'.inf')
 try { secedit.exe /export /cfg $path /areas SECURITYPOLICY USER_RIGHTS /quiet | Out-Null; Get-Content -LiteralPath $path -Raw -ErrorAction Stop }
 finally { if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue} }
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.Secpol = output
+		hasData = true
 	}
-	if output, err := runPowerShell(`
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'
 auditpol.exe /get /category:*
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.AuditPolicy = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW40(input W40Input) CheckResult {
 	rawConfig := buildRawConfig("secpol", input.Secpol, "auditPolicy", input.AuditPolicy)
 	policy := input.Secpol
 	if policyUnavailable(policy) {
-		return interviewResult("감사 정책을 수집할 수 없습니다.", rawConfig)
+		return interviewResult("auditPolicy=<unavailable>", rawConfig)
 	}
 	requiredAudits := []struct {
 		name     string
@@ -57,15 +60,17 @@ func evalW40(input W40Input) CheckResult {
 		{"AuditLogonEvents", 3},
 		{"AuditPolicyChange", 3},
 	}
-	var missing []string
+	var missing, processedLines []string
 	for _, audit := range requiredAudits {
-		value := intValue(policyValue(policy, audit.name), -1)
+		textValue := policyValue(policy, audit.name)
+		processedLines = append(processedLines, audit.name+"="+textValue)
+		value := intValue(textValue, -1)
 		if value < 0 || value&audit.required != audit.required {
 			missing = append(missing, audit.name+"="+policyValue(policy, audit.name))
 		}
 	}
 	if len(missing) == 0 {
-		return goodResult("가이드 권고 감사 정책 6개 항목이 모두 설정되어 있습니다.", rawConfig)
+		return goodResult(strings.Join(processedLines, "\n"), rawConfig)
 	}
-	return vulnerableResult("미흡 감사 정책: "+strings.Join(missing, ", "), strings.Join(missing, "\n"), rawConfig)
+	return vulnerableResult(strings.Join(processedLines, "\n"), strings.Join(missing, "\n"), rawConfig)
 }

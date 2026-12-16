@@ -14,7 +14,6 @@ func checkU12(ctx ScanContext) CheckResult {
 	result := evalU12(input)
 	result.Code = "U-12"
 	result.Description = "AIX interactive session timeout must be set to 600 seconds or less."
-	result.MitreAttack = MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1028"}}
 	return resultWithErrors(result, errs)
 }
 

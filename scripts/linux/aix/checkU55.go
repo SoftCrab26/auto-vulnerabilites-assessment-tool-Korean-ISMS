@@ -12,7 +12,6 @@ func checkU55(ctx ScanContext) CheckResult {
 	result := evalU55(input)
 	result.Code = "U-55"
 	result.Description = "FTP-related accounts should use restricted login shells."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

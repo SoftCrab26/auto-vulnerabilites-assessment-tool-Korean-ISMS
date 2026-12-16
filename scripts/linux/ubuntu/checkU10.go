@@ -12,18 +12,12 @@ type U10Input struct {
 func checkU10(ctx ScanContext) CheckResult {
 	const code = "U-10"
 	const description = "No duplicate UIDs should exist in /etc/passwd."
-	mitreAttack := MitreAttack{
-		Tactic:      "Credential Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU10Input()
 
 	result := evalU10(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

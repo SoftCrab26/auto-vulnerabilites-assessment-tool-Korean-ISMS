@@ -11,18 +11,12 @@ type U08Input struct {
 func checkU08(ctx ScanContext) CheckResult {
 	const code = "U-08"
 	const description = "Administrator group (wheel/sudo) should contain only necessary accounts."
-	mitreAttack := MitreAttack{
-		Tactic:      "Privilege Escalation",
-		Techniques:  []string{"T1548.003"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU08Input()
 
 	result := evalU08(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

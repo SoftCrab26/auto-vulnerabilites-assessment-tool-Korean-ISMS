@@ -18,7 +18,6 @@ func checkU55(ctx ScanContext) CheckResult {
 	result := evalU55(input)
 	result.Code = "U-55"
 	result.Description = "FTP 전용 계정에 로그인 불가 쉘을 지정해야 합니다."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

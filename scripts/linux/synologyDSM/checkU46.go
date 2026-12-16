@@ -19,7 +19,6 @@ func checkU46(ctx ScanContext) CheckResult {
 	result := evalU46(input)
 	result.Code = "U-46"
 	result.Description = "일반 사용자의 sendmail/postfix 실행을 제한해야 합니다."
-	result.MitreAttack = MitreAttack{Tactic: "Privilege Escalation", Techniques: []string{"T1548"}, Mitigations: []string{"M1026"}}
 	return resultWithErrors(result, errs)
 }
 

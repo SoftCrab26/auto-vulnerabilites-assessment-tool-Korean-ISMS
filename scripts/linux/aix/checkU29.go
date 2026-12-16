@@ -15,10 +15,9 @@ type U29Input struct {
 func checkU29(ctx ScanContext) CheckResult {
 	const code = "U-29"
 	const description = "/etc/hosts.lpd should not exist or be owned by root with permission 600 or less if used."
-	mitre := MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1022"}}
 	input, errs := loadU29Input()
 	result := evalU29(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	if len(errs) > 0 && result.Status == StatusNotApplicable {
 		result.Status = StatusInterview
 		result.ProcessedConfig = "hosts_lpd=metadata_unavailable"

@@ -11,18 +11,12 @@ type U62Input struct {
 func checkU62(ctx ScanContext) CheckResult {
 	const code = "U-62"
 	const description = "Login warning banner should be set for SSH, Telnet, FTP, etc."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU62Input()
 
 	result := evalU62(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

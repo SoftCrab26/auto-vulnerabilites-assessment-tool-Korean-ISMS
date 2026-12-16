@@ -11,18 +11,12 @@ type U36Input struct {
 func checkU36(ctx ScanContext) CheckResult {
 	const code = "U-36"
 	const description = "Unnecessary r-series services (rsh, rlogin, rexec) should be disabled."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1021"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU36Input(ctx)
 
 	result := evalU36(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

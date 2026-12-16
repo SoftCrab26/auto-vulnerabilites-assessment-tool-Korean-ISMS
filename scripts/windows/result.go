@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"errors"
+	"strings"
+)
 
 type Status int
 
@@ -23,6 +26,36 @@ type CheckResult struct {
 	Code             string `json:"Code"`
 }
 
+type checkResultBuilder struct {
+	result CheckResult
+}
+
+func newCheckResultBuilder(result CheckResult) *checkResultBuilder {
+	return &checkResultBuilder{result: result}
+}
+
+func (builder *checkResultBuilder) withError(err error, hasData bool) *checkResultBuilder {
+	if err == nil {
+		return builder
+	}
+	if !hasData {
+		builder.result = errorResult(builder.result.ProcessedConfig, builder.result.RawConfig, err.Error())
+		return builder
+	}
+	builder.result.ErrMsg = err.Error()
+	return builder
+}
+
+func (builder *checkResultBuilder) withCheck(code, description string) *checkResultBuilder {
+	builder.result.Code = code
+	builder.result.Description = description
+	return builder
+}
+
+func (builder *checkResultBuilder) build() CheckResult {
+	return builder.result
+}
+
 func goodResult(processed, raw string) CheckResult {
 	return CheckResult{Status: StatusGood, RawConfig: raw, ProcessedConfig: processed}
 }
@@ -37,6 +70,25 @@ func interviewResult(processed, raw string) CheckResult {
 
 func notApplicableResult(processed, raw string) CheckResult {
 	return CheckResult{Status: StatusNotApplicable, RawConfig: raw, ProcessedConfig: processed}
+}
+
+func errorResult(processed, raw, errMsg string) CheckResult {
+	return CheckResult{Status: StatusError, RawConfig: raw, ProcessedConfig: processed, ErrMsg: errMsg}
+}
+
+func appendError(current, next error) error {
+	if next == nil {
+		return current
+	}
+	if current == nil {
+		return next
+	}
+	for _, message := range strings.Split(current.Error(), "\n") {
+		if strings.TrimSpace(message) == strings.TrimSpace(next.Error()) {
+			return current
+		}
+	}
+	return errors.Join(current, next)
 }
 
 func configLine(raw, name string) string {
@@ -55,31 +107,4 @@ func buildRawConfig(keyValues ...string) string {
 		lines = append(lines, keyValues[index]+"="+keyValues[index+1])
 	}
 	return strings.Join(lines, "\n")
-}
-
-func resultWithErrors(result CheckResult, errs []string) CheckResult {
-	unique := make([]string, 0, len(errs))
-	seen := make(map[string]struct{}, len(errs))
-	for _, message := range errs {
-		message = strings.TrimSpace(message)
-		if message == "" {
-			continue
-		}
-		if _, exists := seen[message]; exists {
-			continue
-		}
-		seen[message] = struct{}{}
-		unique = append(unique, message)
-	}
-	if len(unique) == 0 {
-		return result
-	}
-	err := strings.Join(unique, "\n")
-	if result.ErrMsg == "" {
-		result.ErrMsg = err
-	} else {
-		result.ErrMsg += "\n" + err
-	}
-	result.Status = StatusError
-	return result
 }

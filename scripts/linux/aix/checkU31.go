@@ -22,10 +22,9 @@ type U31Input struct {
 func checkU31(ctx ScanContext) CheckResult {
 	const code = "U-31"
 	const description = "Home directories should be owned by the corresponding user and not writable by group or others."
-	mitre := MitreAttack{Tactic: "Credential Access", Techniques: []string{"T1552"}, Mitigations: []string{"M1022"}}
 	input, errs := loadU31Input()
 	result := evalU31(input)
-	result.Code, result.Description, result.MitreAttack = code, description, mitre
+	result.Code, result.Description = code, description
 	if len(errs) > 0 && result.Status == StatusGood {
 		result.Status = StatusInterview
 		result.ProcessedConfig = "home_metadata=incomplete"

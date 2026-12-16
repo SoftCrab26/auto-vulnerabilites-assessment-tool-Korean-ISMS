@@ -16,7 +16,6 @@ func checkU65(ctx ScanContext) CheckResult {
 	result := evalU65(input)
 	result.Code = "U-65"
 	result.Description = "DSM should synchronize time with an external NTP server."
-	result.MitreAttack = MitreAttack{Tactic: "Defense Evasion", Techniques: []string{"T1070"}, Mitigations: []string{"M1029"}}
 	return resultWithErrors(result, errs)
 }
 

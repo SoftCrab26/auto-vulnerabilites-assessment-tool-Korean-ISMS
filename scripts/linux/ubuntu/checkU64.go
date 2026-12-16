@@ -5,18 +5,12 @@ type U64Input struct{}
 func checkU64(ctx ScanContext) CheckResult {
 	const code = "U-64"
 	const description = "Periodic security patches and vendor recommendations should be applied."
-	mitreAttack := MitreAttack{
-		Tactic:      "Initial Access",
-		Techniques:  []string{"T1190"},
-		Mitigations: []string{"M1051"},
-	}
 
 	input, errs := loadU64Input()
 
 	result := evalU64(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

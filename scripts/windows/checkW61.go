@@ -9,34 +9,37 @@ type W61Input struct {
 func checkW61(ctx ScanContext) CheckResult {
 	const code = "W-61"
 	const description = "파일 및 디렉터리 보호"
-	input, errs := loadW61Input(ctx)
-	result := evalW61(input)
-	result.Code = code
-	result.Description = description
-	return resultWithErrors(result, errs)
+	input, hasData, err := loadW61Input(ctx)
+	return newCheckResultBuilder(evalW61(input)).
+		withError(err, hasData).
+		withCheck(code, description).
+		build()
 }
 
-func loadW61Input(ctx ScanContext) (W61Input, []string) {
+func loadW61Input(ctx ScanContext) (W61Input, bool, error) {
 	var input W61Input
-	var errs []string
-	if output, err := runPowerShell(`
+	var err error
+	hasData := false
+	if output, commandErr := runPowerShell(`
 $ErrorActionPreference='Stop'
 Get-CimInstance Win32_LogicalDisk -Filter 'DriveType = 3' | ForEach-Object { $_.DeviceID + '|' + $_.FileSystem }
-`); err != nil {
-		errs = append(errs, err.Error())
+`); commandErr != nil {
+		err = appendError(err, commandErr)
 	} else {
 		input.Volumes = output
+		hasData = true
 	}
-	return input, errs
+	return input, hasData, err
 }
 
 func evalW61(input W61Input) CheckResult {
 	rawConfig := buildRawConfig("volumes", input.Volumes)
+	processed := "volumes=" + input.Volumes
 	if evidenceUnavailable(input.Volumes) {
-		return interviewResult("고정 디스크 파일 시스템을 수집할 수 없습니다.", rawConfig)
+		return interviewResult(processed, rawConfig)
 	}
 	if allLinesContain(input.Volumes, "|NTFS") {
-		return goodResult("모든 고정 디스크가 NTFS 파일 시스템입니다.", rawConfig)
+		return goodResult(processed, rawConfig)
 	}
 	var vulnerableLines []string
 	for _, line := range nonEmptyLines(input.Volumes) {
@@ -44,5 +47,5 @@ func evalW61(input W61Input) CheckResult {
 			vulnerableLines = append(vulnerableLines, line)
 		}
 	}
-	return vulnerableResult("NTFS가 아닌 고정 디스크가 있습니다.", strings.Join(vulnerableLines, "\n"), rawConfig)
+	return vulnerableResult(processed, strings.Join(vulnerableLines, "\n"), rawConfig)
 }

@@ -11,18 +11,12 @@ type U59Input struct {
 func checkU59(ctx ScanContext) CheckResult {
 	const code = "U-59"
 	const description = "SNMP should use v3 or higher if enabled."
-	mitreAttack := MitreAttack{
-		Tactic:      "Discovery",
-		Techniques:  []string{"T1082"},
-		Mitigations: []string{"M1022"},
-	}
 
 	input, errs := loadU59Input()
 
 	result := evalU59(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

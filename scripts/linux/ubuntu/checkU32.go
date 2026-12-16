@@ -12,18 +12,12 @@ type U32Input struct {
 func checkU32(ctx ScanContext) CheckResult {
 	const code = "U-32"
 	const description = "Home directory specified in /etc/passwd must actually exist."
-	mitreAttack := MitreAttack{
-		Tactic:      "Credential Access",
-		Techniques:  []string{"T1078"},
-		Mitigations: []string{"M1026"},
-	}
 
 	input, errs := loadU32Input()
 
 	result := evalU32(input)
 	result.Code = code
 	result.Description = description
-	result.MitreAttack = mitreAttack
 	return resultWithErrors(result, errs)
 }
 

@@ -9,7 +9,6 @@ func checkU45(ctx ScanContext) CheckResult {
 	result := evalU45(input)
 	result.Code = "U-45"
 	result.Description = "Mail service version should be up to date."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1021"}, Mitigations: []string{"M1051"}}
 	return resultWithErrors(result, errs)
 }
 

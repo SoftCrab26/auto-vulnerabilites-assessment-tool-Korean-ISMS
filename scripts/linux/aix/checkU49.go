@@ -9,7 +9,6 @@ func checkU49(ctx ScanContext) CheckResult {
 	result := evalU49(input)
 	result.Code = "U-49"
 	result.Description = "DNS service version should have current security fixes."
-	result.MitreAttack = MitreAttack{Tactic: "Initial Access", Techniques: []string{"T1078"}, Mitigations: []string{"M1051"}}
 	return resultWithErrors(result, errs)
 }
 
